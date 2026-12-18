@@ -1,0 +1,22 @@
+version = 1
+
+[[annotations]]
+path = [
+    "README.md",
+    "PRIVACY.md",
+    "SECURITY.md",
+    "AGENTS.md",
+    ".agents/**",
+    ".github/**",
+    ".gitignore",
+    "docs/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Christian Tosta"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["Cargo.toml", "Cargo.lock", "crates/*/Cargo.toml"]
+SPDX-FileCopyrightText = "2026 Christian Tosta"
+SPDX-License-Identifier = "Apache-2.0"
+

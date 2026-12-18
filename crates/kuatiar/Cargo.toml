@@ -1,0 +1,22 @@
+[package]
+name = "kuatiar"
+description = "Semantic CLI rendering engine and terminal interface abstractor for Ekaaty Applications"
+keywords = ["cli", "terminal", "theme", "formatting", "logging"]
+categories = ["command-line-interface"]
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+dirs = "6.0"
+owo-colors = "4.2"
+regex = "1.11"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+terminal_size = "0.4"
+thiserror = "2.0"
+
+[dev-dependencies]
+tempfile = "3.17"
