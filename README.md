@@ -1,6 +1,6 @@
-# Kuatiar Rust
+# Kuatiar
 
-Semantic CLI rendering engine, native executable, and multi-language terminal interface abstractor for **Ekaaty Applications**, written in Rust.
+Semantic CLI rendering engine, native executable, and multi-language terminal interface abstractor, written in Rust.
 
 ## Features
 
@@ -118,6 +118,14 @@ KUATIAR_OUTPUT=json kuatiar status -t info "Structured event"
   ui_title("Configuring Project" LEVEL 0)
   __status("info" "Build type: \${CMAKE_BUILD_TYPE}" LEVEL 1)
   ```
+
+## Native Implementations in Other Languages
+
+Looking for native libraries without spawning the CLI helper binary? Dedicated implementations sharing the same semantic hierarchy and theme model are also available:
+
+- **Go:** [ekaaty/kuatiar-go](https://github.com/ekaaty/kuatiar-go "ekaaty kuatiar-go GitHub") — Native Go rendering engine powered by Lip Gloss.
+- **Python:** [ekaaty/kuatiar-py](https://github.com/ekaaty/kuatiar-py "ekaaty kuatiar-py GitHub") — Native Python rendering engine with Rich and headless fallback support.
+
 
 ## License
 
