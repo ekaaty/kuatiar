@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Christian Tosta
+# SPDX-License-Identifier: Apache-2.0
+
 name: Release
 
 on:
@@ -12,8 +15,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
-    name: Validate & Publish Source Release
+  verify:
+    name: Run CI Verification
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Validate Tag & Publish Source Release
+    needs: verify
     runs-on: ubuntu-latest
 
     steps:
@@ -21,25 +29,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
-
-      - name: Verify formatting and Clippy lints
-        run: |
-          cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Run headless test suite
-        run: cargo test --workspace
-
-      - name: Audit REUSE & SPDX compliance
-        uses: fsfe/reuse-action@v6
 
       - name: Verify Git tag matches workspace Cargo.toml version
         run: |

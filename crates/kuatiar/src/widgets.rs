@@ -12,6 +12,7 @@ use regex::Regex;
 use serde::Serialize;
 
 use crate::reporter::ConsoleReporter;
+use crate::style::{contrast_foreground, parse_style_expr};
 
 const FLUX_ARROW: &str = "➔";
 
@@ -50,8 +51,8 @@ impl ConsoleReporter {
         }
 
         let bg_color = self.theme.get("title_0", "cyan");
-        let fg_color = Self::contrasting_fg(bg_color);
-        let badge_style = crate::style::parse_style_expr(&format!("bold {fg_color} on {bg_color}"));
+        let fg_color = contrast_foreground(bg_color);
+        let badge_style = parse_style_expr(&format!("bold {fg_color} on {bg_color}"));
         let arrow_style = self.theme.resolve_style("success");
 
         let formatted_steps: Vec<String> = step_list
@@ -107,29 +108,5 @@ impl ConsoleReporter {
             self.write_stdout(&format!("    {line}"));
         }
         Ok(())
-    }
-
-    fn contrasting_fg(bg: &str) -> &'static str {
-        let Some(hex) = bg.strip_prefix('#') else {
-            return "#000000";
-        };
-        if hex.len() != 6 {
-            return "#000000";
-        }
-        let Ok(r) = u8::from_str_radix(&hex[0..2], 16) else {
-            return "#000000";
-        };
-        let Ok(g) = u8::from_str_radix(&hex[2..4], 16) else {
-            return "#000000";
-        };
-        let Ok(b) = u8::from_str_radix(&hex[4..6], 16) else {
-            return "#000000";
-        };
-        let luma = (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114) / 1000;
-        if luma >= 128 {
-            "#000000"
-        } else {
-            "#ffffff"
-        }
     }
 }

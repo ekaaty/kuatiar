@@ -1,5 +1,5 @@
 //! @file style.rs
-//! @brief Terminal color and typographic style expression parser for `owo-colors`.
+//! @brief Terminal color, typographic style expression parser, and WCAG contrast helpers.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -19,6 +19,45 @@ pub fn rgb_to_hex(val: &str) -> Option<String> {
     let g: u8 = parts[1].trim().parse().ok()?;
     let b: u8 = parts[2].trim().parse().ok()?;
     Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
+#[must_use]
+pub fn contrast_foreground(bg_hex: &str) -> &'static str {
+    let Some(hex) = bg_hex.trim().strip_prefix('#') else {
+        return "#000000";
+    };
+    let (r, g, b) = if hex.len() == 6 {
+        let Ok(r) = u8::from_str_radix(&hex[0..2], 16) else {
+            return "#000000";
+        };
+        let Ok(g) = u8::from_str_radix(&hex[2..4], 16) else {
+            return "#000000";
+        };
+        let Ok(b) = u8::from_str_radix(&hex[4..6], 16) else {
+            return "#000000";
+        };
+        (r, g, b)
+    } else if hex.len() == 3 {
+        let Ok(r) = u8::from_str_radix(&hex[0..1], 16) else {
+            return "#000000";
+        };
+        let Ok(g) = u8::from_str_radix(&hex[1..2], 16) else {
+            return "#000000";
+        };
+        let Ok(b) = u8::from_str_radix(&hex[2..3], 16) else {
+            return "#000000";
+        };
+        (r * 17, g * 17, b * 17)
+    } else {
+        return "#000000";
+    };
+
+    let luma = (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114) / 1000;
+    if luma >= 128 {
+        "#000000"
+    } else {
+        "#ffffff"
+    }
 }
 
 #[must_use]

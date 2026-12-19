@@ -6,7 +6,8 @@
 
 use owo_colors::OwoColorize;
 
-use crate::reporter::{ConsoleReporter, TitleOptions};
+use crate::options::TitleOptions;
+use crate::reporter::ConsoleReporter;
 
 #[derive(Debug, Clone)]
 pub struct TableRow(pub Vec<String>);

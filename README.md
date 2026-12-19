@@ -103,14 +103,17 @@ KUATIAR_OUTPUT=json kuatiar status -t info "Structured event"
 - **Shell (`sh` / `bash`):**
   ```sh
   . /usr/share/kuatiar/kuatiar.sh
-  kuatiar_title "Deployment" 0
-  kuatiar_status "success" "Service ready." 1
+
+  title -l 0 "Deployment"
+  info -l 1 "Deploying service 'foobar'"
+  success -l 1 "Service ready."
   ```
 - **GNU Make (`Makefile`):**
   ```makefile
   include /usr/share/kuatiar/kuatiar.mk
   all:
-  	\((call ui_title,Building Project,0)\)(call __status,success,Done.,1)
+      $(call ui_title,Building Project,0)
+      $(call __status,success,Done.,1)
   ```
 - **CMake (`CMakeLists.txt`):**
   ```cmake

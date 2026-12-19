@@ -1,6 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Christian Tosta
+# SPDX-License-Identifier: Apache-2.0
+
 name: CI
 
 on:
+  workflow_call:
   push:
     branches:
       - main
@@ -42,7 +46,9 @@ jobs:
         run: cargo test --workspace
 
       - name: Run showcase smoke test
-        run: cargo run --quiet -p kuatiar --example showcase -- --plain
+        run: |
+          cargo run --quiet -p kuatiar --example showcase -- --plain
+          cargo run --quiet -p kuatiar --example showcase -- --json
 
       - name: Audit REUSE & SPDX compliance
         uses: fsfe/reuse-action@v6
