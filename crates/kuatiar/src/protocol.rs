@@ -6,9 +6,9 @@
 
 use std::env;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use crate::reporter::ConsoleReporter;
+use crate::reporter::{ConsoleReporter, Reporter};
 
 pub const PROTOCOL_VERSION: u8 = 1;
 
@@ -22,33 +22,23 @@ pub enum OutputMode {
 
 impl OutputMode {
     #[must_use]
-    pub fn from_env() -> Self {
-        match env::var("KUATIAR_OUTPUT")
-            .unwrap_or_default()
-            .trim()
-            .to_ascii_lowercase()
-            .as_str()
-        {
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
             "rich" | "ansi" => Self::Rich,
             "plain" | "text" => Self::Plain,
             "json" | "jsonl" | "gui" => Self::Json,
             _ => Self::Auto,
         }
     }
+
+    #[must_use]
+    pub fn from_env() -> Self {
+        Self::parse(&env::var("KUATIAR_OUTPUT").unwrap_or_default())
+    }
 }
 
 impl ConsoleReporter {
     pub fn emit_event(&mut self, event: &str, payload: Value) {
-        let mut obj = serde_json::Map::new();
-        obj.insert("version".to_string(), json!(PROTOCOL_VERSION));
-        obj.insert("event".to_string(), json!(event));
-        if let Value::Object(fields) = payload {
-            for (k, v) in fields {
-                obj.insert(k, v);
-            }
-        }
-        if let Ok(serialized) = serde_json::to_string(&Value::Object(obj)) {
-            self.write_stdout(&serialized);
-        }
+        Reporter::emit_event(self, event, payload);
     }
 }

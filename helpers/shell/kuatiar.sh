@@ -2,18 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # kuatiar.sh — POSIX sh and Bash polymorphic UI library for Kuatiar.
-#
-# POSIX sh usage:
-#   . /usr/share/kuatiar/kuatiar.sh
-#   title -l 0 "System Initialization"
-#   info -l 1 "Loading modules..."
-#   item -l 2 "$(color "bold blue" "interface:") eth0"
-#
-# Bash object-style usage:
-#   source /usr/share/kuatiar/kuatiar.sh
-#   ${ui}.title -l 0 "System Initialization"
-#   ${ui}.success -l 1 "Ready."
-#   ${ui}.item -l 2 -n "interface eth0"
 
 : "${ui:=kuatiar}"
 : "${PREFIX:=/usr/local}"
@@ -31,14 +19,6 @@ _kuatiar_resolve_bin() {
         printf '%s\n' "${KUATIAR_BIN}"
         return 0
     fi
-    if [ -x "./target/release/kuatiar" ]; then
-        printf '%s\n' "./target/release/kuatiar"
-        return 0
-    fi
-    if [ -x "./target/debug/kuatiar" ]; then
-        printf '%s\n' "./target/debug/kuatiar"
-        return 0
-    fi
     if [ -x "${PREFIX}/bin/kuatiar" ]; then
         printf '%s\n' "${PREFIX}/bin/kuatiar"
         return 0
@@ -52,8 +32,6 @@ _kuatiar_resolve_bin() {
 
 _KUATIAR_EXEC="$(_kuatiar_resolve_bin || true)"
 
-# Fallback palette matching Kuatiar's Default theme (themerc) with per-stream TTY awareness
-# Usage: _kuatiar_init_fallback_colors [1|2]  (1 = stdout default, 2 = stderr)
 _kuatiar_init_fallback_colors() {
     _fd="${1:-1}"
     _KC_RESET=""
@@ -72,7 +50,7 @@ _kuatiar_init_fallback_colors() {
     _KC_GRAY=""
     _KC_WHITE=""
 
-    if [ -n "${NO_COLOR:-}" ] || [ "${KUATIAR_OUTPUT:-auto}" = "plain" ]; then
+    if [ -n "${NO_COLOR:-}" ] || [ "${KUATIAR_OUTPUT:-auto}" = "plain" ] || [ "${KUATIAR_OUTPUT:-auto}" = "json" ]; then
         return 0
     fi
 
@@ -113,16 +91,15 @@ _kuatiar_style_seq() {
             dim)       _seq="${_seq}${_KC_DIM}" ;;
             italic)    _seq="${_seq}${_KC_ITALIC}" ;;
             underline) _seq="${_seq}${_KC_UNDERLINE}" ;;
-            blue)      _seq="${_seq}${_KC_BLUE}" ;;
-            red)       _seq="${_seq}${_KC_RED}" ;;
-            green)     _seq="${_seq}${_KC_GREEN}" ;;
-            cyan)      _seq="${_seq}${_KC_CYAN}" ;;
-            yellow)    _seq="${_seq}${_KC_YELLOW}" ;;
-            orange)    _seq="${_seq}${_KC_ORANGE}" ;;
-            purple)    _seq="${_seq}${_KC_PURPLE}" ;;
-            magenta)   _seq="${_seq}${_KC_MAGENTA}" ;;
-            gray)      _seq="${_seq}${_KC_GRAY}" ;;
-            white)     _seq="${_seq}${_KC_WHITE}" ;;
+            blue|info|title_*)     _seq="${_seq}${_KC_BLUE}" ;;
+            red|error|critical)    _seq="${_seq}${_KC_RED}" ;;
+            green|success)         _seq="${_seq}${_KC_GREEN}" ;;
+            cyan|notice|highlight) _seq="${_seq}${_KC_CYAN}" ;;
+            yellow|warning)        _seq="${_seq}${_KC_YELLOW}" ;;
+            orange|object)         _seq="${_seq}${_KC_ORANGE}" ;;
+            purple|magenta|debug)  _seq="${_seq}${_KC_PURPLE}" ;;
+            gray|muted|border)     _seq="${_seq}${_KC_GRAY}" ;;
+            white|default)         _seq="${_seq}${_KC_WHITE}" ;;
         esac
     done
     printf '%s' "${_seq}"
@@ -132,6 +109,20 @@ kuatiar_color() {
     [ $# -eq 0 ] && return 0
     _style_spec="$1"
     shift
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        _bold_flag=""
+        _tok="default"
+        for _w in ${_style_spec}; do
+            if [ "${_w}" = "bold" ]; then
+                _bold_flag="-b"
+            else
+                _tok="${_w}"
+            fi
+        done
+        # shellcheck disable=SC2086
+        "${_KUATIAR_EXEC}" color -n -t "${_tok}" ${_bold_flag} -- "$*"
+        return $?
+    fi
     _seq="$(_kuatiar_style_seq "${_style_spec}" 1)"
     if [ -n "${_seq}" ]; then
         printf '%s%s%s' "${_seq}" "$*" "${_KC_RESET}"
@@ -147,7 +138,7 @@ kuatiar_title() {
     fi
     _kuatiar_init_fallback_colors 1
     _style="${_KC_BOLD}${_KC_CYAN}"
-    _sub_line=1
+    _rule_after=1
     while [ $# -gt 0 ]; do
         case "$1" in
             -l|--level)
@@ -161,8 +152,8 @@ kuatiar_title() {
                     shift
                 fi
                 ;;
-            --no-sub-line)
-                _sub_line=0
+            --no-rule-after|--no-sub-line)
+                _rule_after=0
                 shift
                 ;;
             --) shift; break ;;
@@ -171,7 +162,7 @@ kuatiar_title() {
         esac
     done
     printf '\n %s❱❱ %s%s\n' "${_style}" "$*" "${_KC_RESET}"
-    if [ "${_sub_line}" -eq 1 ]; then
+    if [ "${_rule_after}" -eq 1 ]; then
         _cols="${COLUMNS:-0}"
         case "${_cols}" in
             ""|*[!0-9]*|0) _cols=80 ;;
@@ -216,10 +207,10 @@ kuatiar_status() {
             printf '  %s✔ %s%s\n' "${_KC_BOLD}${_KC_GREEN}" "$*" "${_KC_RESET}"
             ;;
         notice)
-            printf '  %s◆ %s%s\n' "${_KC_CYAN}" "$*" "${_KC_RESET}"
+            printf '  %s▪ %s%s\n' "${_KC_CYAN}" "$*" "${_KC_RESET}"
             ;;
         hint)
-            printf '  %s● %s%s\n' "${_KC_DIM}${_KC_PURPLE}" "$*" "${_KC_RESET}"
+            printf '  %s⟡ %s%s\n' "${_KC_DIM}${_KC_CYAN}" "$*" "${_KC_RESET}"
             ;;
         warning|warn)
             printf '  %s✱ %s%s\n' "${_KC_BOLD}${_KC_YELLOW}" "$*" "${_KC_RESET}"
@@ -239,7 +230,6 @@ kuatiar_status() {
     esac
 }
 
-# Prefixed semantic status helpers
 kuatiar_info()     { kuatiar_status -t info "$@"; }
 kuatiar_notice()   { kuatiar_status -t notice "$@"; }
 kuatiar_hint()     { kuatiar_status -t hint "$@"; }
@@ -347,6 +337,157 @@ kuatiar_line() {
     printf '  %s%s%s\n' "${_style}" "${_bar}" "${_KC_RESET}"
 }
 
+kuatiar_code() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" code "$@"
+        return $?
+    fi
+    _kuatiar_init_fallback_colors 1
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --lang|-l|--level|-w|--width)
+                if [ $# -ge 2 ]; then shift 2; else shift; fi
+                ;;
+            -n|--line-numbers) shift ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    printf '  %s▎%s %s\n' "${_KC_GRAY}" "${_KC_RESET}" "$*"
+}
+
+kuatiar_quote() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" quote "$@"
+        return $?
+    fi
+    _kuatiar_init_fallback_colors 1
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -l|--level)
+                if [ $# -ge 2 ]; then shift 2; else shift; fi
+                ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    printf '  %s▎%s %s\n' "${_KC_GRAY}" "${_KC_RESET}" "$*"
+}
+
+kuatiar_alert() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" alert "$@"
+        return $?
+    fi
+    _kuatiar_init_fallback_colors 1
+    _kind="NOTE"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -t|--type)
+                if [ $# -ge 2 ]; then
+                    _kind="$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')"
+                    shift 2
+                else
+                    shift
+                fi
+                ;;
+            -c|--compact) shift ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    printf '  %s▎ [%s]%s %s\n' "${_KC_YELLOW}" "${_kind}" "${_KC_RESET}" "$*"
+}
+
+kuatiar_label() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" label "$@"
+        return $?
+    fi
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -t|--token)
+                if [ $# -ge 2 ]; then shift 2; else shift; fi
+                ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    printf '  [ %s ]\n' "$*"
+}
+
+kuatiar_badge() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" badge "$@"
+        return $?
+    fi
+    _icon="✔"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -i|--icon)
+                if [ $# -ge 2 ]; then _icon="$2"; shift 2; else shift; fi
+                ;;
+            -t|--token)
+                if [ $# -ge 2 ]; then shift 2; else shift; fi
+                ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    printf '  [ %s %s ]\n' "${_icon}" "$*"
+}
+
+kuatiar_bar() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" bar "$@"
+        return $?
+    fi
+    _len=24
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -n|--length)
+                if [ $# -ge 2 ]; then _len="$2"; shift 2; else shift; fi
+                ;;
+            -d|--direction|-s|--style|-r|--ratio|-t|--token|-l|--level)
+                if [ $# -ge 2 ]; then shift 2; else shift; fi
+                ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    printf '  %s\n' "$(_kuatiar_repeat_glyph "━" "${_len}")"
+}
+
+kuatiar_progress() {
+    if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
+        "${_KUATIAR_EXEC}" progress "$@"
+        return $?
+    fi
+    _embedded=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -e|--embedded) _embedded=1; shift ;;
+            -m|--max|-L|--label|-p|--placement|-w|--width|-t|--token|--soft|--hard)
+                if [ $# -ge 2 ]; then shift 2; else shift; fi
+                ;;
+            --) shift; break ;;
+            -*) shift ;;
+            *) break ;;
+        esac
+    done
+    if [ "${_embedded}" -eq 1 ]; then
+        printf '[%s%%]\n' "${1:-0}"
+    else
+        printf '  [%s%%]\n' "${1:-0}"
+    fi
+}
+
 kuatiar_table() {
     if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
         "${_KUATIAR_EXEC}" table "$@"
@@ -373,16 +514,15 @@ kuatiar_json() {
     printf '%s\n' "$*"
 }
 
-# Register ${ui}_<method> aliases in POSIX sh (works in dash, ash, bash, zsh)
+_KUATIAR_METHODS="color title status info notice hint success warn warning error critical debug item line code quote alert label badge bar progress table flux json"
+
 if [ "${ui}" != "kuatiar" ]; then
-    for _km in color title status info notice hint success warn warning error critical debug item line table flux json; do
-        # Safe: ${ui} validated against ^[a-zA-Z_][a-zA-Z0-9_]*$ and ${_km} is a static literal
+    for _km in ${_KUATIAR_METHODS}; do
         eval "${ui}_${_km}() { kuatiar_${_km} \"\$@\"; }"
     done
     unset _km
 fi
 
-# Direct global shorthands (disable with KUATIAR_SH_SHORTHANDS=0)
 if [ "${KUATIAR_SH_SHORTHANDS}" = "1" ]; then
     color()    { kuatiar_color "$@"; }
     title()    { kuatiar_title "$@"; }
@@ -398,15 +538,20 @@ if [ "${KUATIAR_SH_SHORTHANDS}" = "1" ]; then
     debug()    { kuatiar_debug "$@"; }
     item()     { kuatiar_item "$@"; }
     line()     { kuatiar_line "$@"; }
+    code()     { kuatiar_code "$@"; }
+    quote()    { kuatiar_quote "$@"; }
+    alert()    { kuatiar_alert "$@"; }
+    label()    { kuatiar_label "$@"; }
+    badge()    { kuatiar_badge "$@"; }
+    bar()      { kuatiar_bar "$@"; }
+    progress() { kuatiar_progress "$@"; }
     table()    { kuatiar_table "$@"; }
     flux()     { kuatiar_flux "$@"; }
     json()     { kuatiar_json "$@"; }
 fi
 
-# Register object-style dot methods (${ui}.title, ${ui}.info, ...) in Bash
 if [ -n "${BASH_VERSION:-}" ]; then
-    for _km in color title status info notice hint success warn warning error critical debug item line table flux json; do
-        # Safe: ${ui} validated against ^[a-zA-Z_][a-zA-Z0-9_]*$ and ${_km} is a static literal
+    for _km in ${_KUATIAR_METHODS}; do
         eval "${ui}.${_km}() { kuatiar_${_km} \"\$@\"; }"
     done
     unset _km

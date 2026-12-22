@@ -26,6 +26,7 @@ Load context files selectively to keep the context window lean:
 - **[`LICENSE`](LICENSE) / `LICENSE.md` / `LICENSES/`:** Authoritative project license text(s). Read before creating new files to ensure accurate `SPDX-License-Identifier` tags.
 - **[`PRIVACY.md`](PRIVACY.md):** Privacy policy, zero-telemetry guarantees, data retention table, and LGPD/GDPR compliance rules. Read and update before introducing any network calls, logging changes, or diagnostic data collection.
 - **[`.agents/index.md`](.agents/index.md):** Catalog of additional topics, detailed architectural guidelines, rationale for the 13 Clean Code principles, and bibliographic references. Read before writing code or making design decisions.
+- **[`.agents/best-practices.md`](.agents/best-practices.md):** Universal software design principles covering parameterized constructors, decoupled descriptors, YAGNI scope, and documentation hygiene.
 - **[`.agents/project.md`](.agents/project.md):** Project-specific threat model, path permissions, and handover checklist. Read before structural or multi-file changes.
 
 ## 4. Agent-Friendly Clean Code Principles
@@ -74,5 +75,5 @@ All code contributions must follow these 13 principles (see [`.agents/index.md`]
     # SPDX-FileCopyrightText: <Year> <Author Name> <email@example.com>
     # SPDX-License-Identifier: <SPDX-ID>
     ```
-- **Config & Data Files (No Inline Headers):** Configuration files (`.conf`, `.cfg`, `.ini`, `.service`, `examples/**`) and pure data files (`.json`, `.yaml`, `.yml`, `.toml`, `.po`, `.pot`) must NEVER contain Doxygen or SPDX comment headers. Declare their licensing solely in `REUSE.toml`.
+- **Docs, Config & Data Files (No Inline Headers):** Documentation/instruction files (`.md`), configuration files (`.conf`, `.cfg`, `.ini`, `.service`, `examples/**`), and pure data files (`.json`, `.yaml`, `.yml`, `.toml`, `.po`, `.pot`) must NEVER contain Doxygen or SPDX comment headers. Declare their licensing solely in `REUSE.toml`.
 - **High-Signal Comments Only:** Never narrate obvious code. Use comments strictly for Doxygen API contracts, non-obvious safety/security invariants, design provenance, and static-analysis suppressions.

@@ -22,39 +22,39 @@ pub fn rgb_to_hex(val: &str) -> Option<String> {
 }
 
 #[must_use]
-pub fn contrast_foreground(bg_hex: &str) -> &'static str {
-    let Some(hex) = bg_hex.trim().strip_prefix('#') else {
-        return "#000000";
-    };
-    let (r, g, b) = if hex.len() == 6 {
-        let Ok(r) = u8::from_str_radix(&hex[0..2], 16) else {
-            return "#000000";
-        };
-        let Ok(g) = u8::from_str_radix(&hex[2..4], 16) else {
-            return "#000000";
-        };
-        let Ok(b) = u8::from_str_radix(&hex[4..6], 16) else {
-            return "#000000";
-        };
-        (r, g, b)
-    } else if hex.len() == 3 {
-        let Ok(r) = u8::from_str_radix(&hex[0..1], 16) else {
-            return "#000000";
-        };
-        let Ok(g) = u8::from_str_radix(&hex[1..2], 16) else {
-            return "#000000";
-        };
-        let Ok(b) = u8::from_str_radix(&hex[2..3], 16) else {
-            return "#000000";
-        };
-        (r * 17, g * 17, b * 17)
-    } else {
-        return "#000000";
-    };
+pub(crate) fn parse_hex_rgb(hex_str: &str) -> Option<(u8, u8, u8)> {
+    let hex = hex_str.trim().strip_prefix('#')?;
+    if hex.len() == 6 {
+        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+        let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+        let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+        return Some((r, g, b));
+    }
+    if hex.len() == 3 {
+        let r = u8::from_str_radix(&hex[0..1], 16).ok()? * 17;
+        let g = u8::from_str_radix(&hex[1..2], 16).ok()? * 17;
+        let b = u8::from_str_radix(&hex[2..3], 16).ok()? * 17;
+        return Some((r, g, b));
+    }
+    None
+}
 
-    let luma = (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114) / 1000;
-    if luma >= 128 {
-        "#000000"
+#[must_use]
+pub fn contrast_foreground(bg_hex: &str) -> &'static str {
+    let Some((r, g, b)) = parse_hex_rgb(bg_hex) else {
+        return "#181a1c";
+    };
+    let linear = |c: u8| -> f64 {
+        let s = f64::from(c) / 255.0;
+        if s <= 0.04045 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let lum = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    if lum > 0.179 {
+        "#181a1c"
     } else {
         "#ffffff"
     }
@@ -95,25 +95,28 @@ pub fn parse_style_expr(expr: &str) -> Style {
     style
 }
 
+fn visible_chars(mut rest: &str) -> impl Iterator<Item = char> + '_ {
+    std::iter::from_fn(move || {
+        while let Some(after_esc) = rest.strip_prefix('\x1b') {
+            rest = skip_escape_sequence(after_esc);
+        }
+        let ch = rest.chars().next()?;
+        rest = &rest[ch.len_utf8()..];
+        Some(ch)
+    })
+}
+
+/// Removes CSI (`\x1b[...`) and OSC (`\x1b]...\x07` / `\x1b]...\x1b\\`) escape sequences from `text`.
+#[must_use]
+pub fn strip_ansi(text: &str) -> String {
+    visible_chars(text).collect()
+}
+
 /// Computes the visible terminal cell width of `text`, ignoring CSI (`\x1b[...m`)
 /// and OSC (`\x1b]...\x07` / `\x1b]...\x1b\\`) escape sequences.
 #[must_use]
 pub fn visible_width(text: &str) -> usize {
-    let mut width = 0usize;
-    let mut rest = text;
-
-    while !rest.is_empty() {
-        if let Some(after_esc) = rest.strip_prefix('\x1b') {
-            rest = skip_escape_sequence(after_esc);
-            continue;
-        }
-        let Some(ch) = rest.chars().next() else {
-            break;
-        };
-        width += char_display_width(ch);
-        rest = &rest[ch.len_utf8()..];
-    }
-    width
+    visible_chars(text).map(char_display_width).sum()
 }
 
 /// Wraps `text` to `max_width` visible terminal columns without splitting ANSI/OSC
@@ -253,20 +256,8 @@ fn is_wide_codepoint(cp: u32) -> bool {
 }
 
 fn parse_color_token(tok: &str) -> Option<DynColors> {
-    if let Some(hex) = tok.strip_prefix('#') {
-        if hex.len() == 6 {
-            let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-            let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-            let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-            return Some(DynColors::Rgb(r, g, b));
-        }
-        if hex.len() == 3 {
-            let r = u8::from_str_radix(&hex[0..1], 16).ok()? * 17;
-            let g = u8::from_str_radix(&hex[1..2], 16).ok()? * 17;
-            let b = u8::from_str_radix(&hex[2..3], 16).ok()? * 17;
-            return Some(DynColors::Rgb(r, g, b));
-        }
-        return None;
+    if let Some((r, g, b)) = parse_hex_rgb(tok) {
+        return Some(DynColors::Rgb(r, g, b));
     }
     let ansi = match tok {
         "black" => AnsiColors::Black,

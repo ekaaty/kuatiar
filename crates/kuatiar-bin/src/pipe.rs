@@ -4,10 +4,12 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use std::io::{self, BufRead};
+use std::io::{self, BufRead, Read};
 
 use kuatiar::{ConsoleReporter, TableData, TableRow, TableStyleConfig, TitleOptions};
 use serde::Deserialize;
+
+const MAX_PIPE_EVENT_BYTES: u64 = 65_536;
 
 #[derive(Deserialize)]
 struct PipeEvent {
@@ -31,7 +33,7 @@ struct PipeEvent {
     #[serde(default)]
     style: Option<String>,
     #[serde(default)]
-    no_sub_line: bool,
+    no_rule_after: bool,
     #[serde(default)]
     label: String,
     #[serde(default)]
@@ -50,7 +52,34 @@ fn default_info() -> String {
 
 pub fn run_pipe(reporter: &mut ConsoleReporter) {
     let stdin = io::stdin();
-    for line in stdin.lock().lines().map_while(Result::ok) {
+    let mut locked = stdin.lock();
+    let mut buf = Vec::new();
+
+    loop {
+        buf.clear();
+        let Ok(n) = (&mut locked)
+            .take(MAX_PIPE_EVENT_BYTES + 1)
+            .read_until(b'\n', &mut buf)
+        else {
+            break;
+        };
+        if n == 0 {
+            break;
+        }
+        if buf.len() as u64 > MAX_PIPE_EVENT_BYTES {
+            reporter.status("error", "Pipe event exceeded 64 KiB limit", 1);
+            // Discard remaining bytes until newline
+            let mut discard = Vec::new();
+            while let Ok(read) = locked.read_until(b'\n', &mut discard) {
+                if read == 0 || discard.ends_with(b"\n") {
+                    break;
+                }
+                discard.clear();
+            }
+            continue;
+        }
+
+        let line = String::from_utf8_lossy(&buf);
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
@@ -65,7 +94,7 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
                 &ev.text,
                 ev.level,
                 TitleOptions {
-                    no_sub_line: ev.no_sub_line,
+                    no_rule_after: ev.no_rule_after,
                     color_token: ev.color.as_deref(),
                     ..Default::default()
                 },
@@ -85,11 +114,16 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
             ),
             "flux" => reporter.flux_diagram(&ev.steps, &ev.label),
             "table" => {
-                let rows = ev.rows.into_iter().map(TableRow::from_cols).collect();
+                let headers = ev.headers.iter().map(|h| kuatiar::strip_ansi(h)).collect();
+                let rows = ev
+                    .rows
+                    .into_iter()
+                    .map(|r| TableRow::from_cols(r.iter().map(|c| kuatiar::strip_ansi(c))))
+                    .collect();
                 reporter.table_with_style(
                     &TableData {
                         title: ev.title,
-                        headers: ev.headers,
+                        headers,
                         rows,
                     },
                     &TableStyleConfig::default(),

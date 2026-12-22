@@ -4,27 +4,12 @@ Semantic CLI rendering engine, native executable, and multi-language terminal in
 
 ## Features
 
-- **Structured Hierarchy:** Six title levels (`❱❱❱` to `›`), optional top/bottom horizontal rules, and nested progression bullets.
+- **Atomic Grid Primitives & Decoupled Styles:** Bottom-up terminal rendering model (`Cell`, `Span`, `Line`, `Surface`) paired with decoupled style descriptors (`CellStyle`, `SpanStyle`, `LineStyle`, `SurfaceStyle`) and backend-agnostic `Reporter` / `Widget` traits.
+- **Rich Widget Library:** Includes hierarchical `Title`s (`❱❱❱` to `›`), horizontal `Rule`s, ordered/unordered `List`s, status routing, contrasting `Pill` badges, `Flux` workflow diagrams, threshold `Progress` bars, `TextBox`, `Blockquote`, syntax-labeled `CodeBox`, GitHub-Flavored Markdown `Alert`s, dynamic N-column `Table`s, and `JsonDump`.
 - **Semantic Status Engine:** Standardized output markers (`info`, `notice`, `hint`, `success`, `warning`, `error`, `critical`, `debug`) with automatic `stdout`/`stderr` routing.
 - **Unified KDE/Konsole `.colors` Theme System:** Native support for KDE/Qt `.colors` (with optional `[Kuatiar:Styles]` modifiers) and Konsole `.colorscheme` files, compiled into `~/.config/kuatiar/themerc` via `kuatiar theme load`.
 - **Rich, Plain & JSONL Modes:** Renders TrueColor terminal layouts powered by `owo-colors`, degrades cleanly to plain text in non-TTY/CI environments, and emits versioned `kuatiar.v1` JSONL streams for GUI frontends.
 - **Universal Shell & Build Integration:** Ships the native `kuatiar` binary alongside drop-in modules for POSIX `sh`/`bash` (`kuatiar.sh`), GNU Make (`kuatiar.mk`), and CMake (`Kuatiar.cmake`).
-
-## Architecture & Directory Layout
-
-```text
-kuatiar/
-├── crates/
-│   ├── kuatiar/            # Core Rust library
-│   └── kuatiar-bin/        # Native CLI with `--pipe` stream mode
-├── share/
-│   ├── shell/kuatiar.sh    # POSIX sh & Bash helpers
-│   ├── make/kuatiar.mk     # GNU Make macros
-│   └── cmake/Kuatiar.cmake # CMake functions
-├── themes/                 # Built-in `.colors` palettes
-├── Makefile                # Dogfooding FHS build, quality gate, and installation targets
-└── REUSE.toml              # REUSE 3.3 / SPDX licensing manifest
-```
 
 ## Build & Installation
 
@@ -57,16 +42,18 @@ sudo make install PREFIX=/usr
 
 Installed layout:
 - Kuatiar executable: `/usr/bin/kuatiar`
-- Shell & Make modules: `/usr/share/kuatiar/kuatiar.sh`, `/usr/share/kuatiar/kuatiar.mk`
-- CMake package module: `/usr/lib/cmake/Kuatiar/Kuatiar.cmake`
-- System themes: `/etc/kuatiar/themes/Default.colors`, `/etc/kuatiar/themes/VinylDark.colors`
+- Shell & Bash module: `/usr/share/kuatiar/shell/kuatiar.sh`
+- GNU & Make module: `/usr/include/kuatiar/make/kuatiar.mk`
+- CMake package module: `/usr/share/cmake/Kuatiar/Kuatiar.cmake`
 
 ## Quick Start
 
 ### Rust Library
 
 ```rust
-use kuatiar::{ConsoleReporter, TableData, TableRow, Theme};
+use kuatiar::{
+    Alert, AlertKind, ConsoleReporter, Progress, ProgressOptions, TableData, TableRow, Theme,
+};
 
 fn main() {
     let mut ui = ConsoleReporter::new().with_theme(Theme::default_theme());
@@ -75,6 +62,20 @@ fn main() {
     ui.status("info", "Loading configuration...", 1);
     ui.item("Theme engine initialized", 1, false, None);
     ui.flux_diagram(&["Discover", "Validate", "Build", "Deploy"], "Pipeline:");
+    ui.render(&Progress::new(
+        85.0,
+        ProgressOptions {
+            label: Some("Disk"),
+            soft_threshold: Some(70.0),
+            hard_threshold: Some(90.0),
+            ..Default::default()
+        },
+    ));
+    ui.render(&Alert::new(
+        AlertKind::Tip,
+        "Set KUATIAR_OUTPUT=json to emit structured JSONL events.",
+        /* compact */ true,
+    ));
     ui.table(&TableData {
         title: "Summary".to_string(),
         headers: vec!["Component".to_string(), "Status".to_string()],
@@ -91,7 +92,7 @@ fn main() {
 kuatiar theme list
 
 # Compile and persist a theme into ~/.config/kuatiar/themerc
-kuatiar theme load VinylDark
+kuatiar theme load OneDark
 
 # Temporary per-command theme or output mode override
 KUATIAR_THEME=BreezeDark make showcase
@@ -102,7 +103,7 @@ KUATIAR_OUTPUT=json kuatiar status -t info "Structured event"
 
 - **Shell (`sh` / `bash`):**
   ```sh
-  . /usr/share/kuatiar/kuatiar.sh
+  . /usr/share/kuatiar/shell/kuatiar.sh
 
   title -l 0 "Deployment"
   info -l 1 "Deploying service 'foobar'"
@@ -110,16 +111,18 @@ KUATIAR_OUTPUT=json kuatiar status -t info "Structured event"
   ```
 - **GNU Make (`Makefile`):**
   ```makefile
-  include /usr/share/kuatiar/kuatiar.mk
+  include kuatiar/kuatiar.mk
+
   all:
-      $(call ui_title,Building Project,0)
-      $(call __status,success,Done.,1)
+      @$(call __title,Building Project,0)
+      @$(call __status,success,Done.,1)
   ```
 - **CMake (`CMakeLists.txt`):**
   ```cmake
   find_package(Kuatiar REQUIRED)
-  ui_title("Configuring Project" LEVEL 0)
-  __status("info" "Build type: \${CMAKE_BUILD_TYPE}" LEVEL 1)
+
+  __title("Configuring Project" LEVEL 0)
+  __status("info" "Build type: ${CMAKE_BUILD_TYPE}" LEVEL 1)
   ```
 
 ## Native Implementations in Other Languages

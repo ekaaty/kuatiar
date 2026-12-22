@@ -1,107 +1,141 @@
 # SPDX-FileCopyrightText: 2026 Christian Tosta
 # SPDX-License-Identifier: Apache-2.0
 
+define run_cargo_test
+@$(call __info,Running workspace test suite (cargo test)...,2)
+@_rc=0; \
+_out=$$($(CARGO) test --workspace 2>&1) || _rc=$$?; \
+printf '%s\n' "$$_out" | while IFS= read -r _line; do \
+	case "$$_line" in \
+		"test "*" ... ok") \
+			_name=$${_line#test }; \
+			$(call __status,success,$${_name% ... ok},3) ;; \
+		"test "*" ... FAILED") \
+			_name=$${_line#test }; \
+			$(call __status,error,$${_name% ... FAILED},3) ;; \
+		"test "*" ... ignored") \
+			_name=$${_line#test }; \
+			$(call __status,warning,$${_name% ... ignored},3) ;; \
+	esac; \
+done; \
+if [ "$$_rc" -ne 0 ]; then \
+	printf '%s\n' "$$_out" >&2; \
+	exit "$$_rc"; \
+fi
+@echo
+endef
+
 PREFIX     ?= /usr/local
 SYSCONFDIR ?= $(if $(filter /usr,$(PREFIX)),/etc,$(PREFIX)/etc)
 DESTDIR    ?=
 
 BINDIR     := $(PREFIX)/bin
-DATADIR    := $(PREFIX)/share/kuatiar
-THEMEDIR   := $(SYSCONFDIR)/kuatiar/themes
+DATADIR    := $(PREFIX)/share
+INCLUDEDIR := $(PREFIX)/include
+MANDIR     := $(DATADIR)/man/man1
 
-LIBDIR     ?= $(if $(filter /usr,$(PREFIX)),$(shell lib_path="$$(gcc -print-file-name=libc.so.6 2>/dev/null)"; [ -e "$$lib_path" ] && dirname "$$(realpath "$$lib_path")" || echo "/usr/lib"),$(PREFIX)/lib)
-CMAKEDIR   := $(LIBDIR)/cmake/Kuatiar
+CMAKEDIR   := $(DATADIR)/cmake/Kuatiar
+GMAKEDIR   := $(INCLUDEDIR)/kuatiar/make
+SHELLDIR   := $(DATADIR)/kuatiar/shell
 
 CARGO      ?= cargo
 INSTALL    ?= install
 BIN_SRC    := target/release/kuatiar
+comma      := ,
 
-include share/make/kuatiar.mk
+include helpers/make/kuatiar.mk
 
 .DEFAULT_GOAL := help
 
 export PREFIX
 export SYSCONFDIR
 
-.PHONY: help build debug check fmt clippy test showcase install uninstall clean
+.PHONY: help build debug check test showcase install uninstall clean
 
 help:
-	$(call ui_title,Kuatiar Rust Build System,0)
-	$(call ui_status,info,Workspace configured at PREFIX=$(PREFIX),1)
-	$(call ui_table,Available Make Targets,Target,Description,\
-		-r "make build=Compile release binary (target/release/kuatiar)" \
-		-r "make check=Run cargo fmt / clippy (-D warnings) / workspace tests" \
-		-r "make test=Run semantic unit and integration test suite" \
-		-r "make showcase=Run interactive visual showcase example" \
-		-r "make install=Install binary + shell/make/cmake modules + themes" \
-		-r "make uninstall=Remove installed files from PREFIX" \
-		-r "make clean=Remove Cargo build artifacts")
+	@$(call __info,Available Make Targets:,1)
+	@$(call __help,\
+		"" \
+		"make build=Compile release binary ($(BIN_SRC))" \
+		"make check=Run cargo fmt$(comma) clippy (-D warnings)$(comma) and workspace tests" \
+		"make test=Run semantic unit and integration test suite" \
+		"make showcase=Run interactive visual showcase example" \
+		"make install=Install binary and shell/make/cmake modules" \
+		"make uninstall=Remove installed files from PREFIX" \
+		"make clean=Remove Cargo build artifacts")
+	@echo
 
 build:
-	$(call ui_title,Building Kuatiar Release,0)
-	$(call ui_flux,Build Pipeline:,Parse Compile Optimize Link)
-	$(call __status,info,Compiling kuatiar in release mode...,1)
+	@$(call __title,Building Kuatiar Release,0)
+	@$(call __info,Compiling kuatiar in release mode...,1)
 	@$(CARGO) build --release --bin kuatiar
-	$(call __status,success,Binary ready at $(BIN_SRC),1)
+	@$(call __success,Binary ready at $(BIN_SRC),1)
+	@echo
 
 debug:
-	$(call ui_title,Building Kuatiar Debug,0)
-	$(call __status,info,Compiling workspace in debug mode...,1)
+	@$(call __title,Building Kuatiar Debug,0)
+	@$(call __info,Compiling workspace in debug mode...,1)
 	@$(CARGO) build --workspace
-	$(call __status,success,Debug build completed.,1)
-
-fmt:
-	$(call __status,info,Checking Rust formatting (cargo fmt)...,2)
-	@$(CARGO) fmt --all -- --check
-
-clippy:
-	$(call __status,info,Running Clippy lints (-D warnings)...,2)
-	@$(CARGO) clippy --workspace --all-targets -- -D warnings
+	@$(call __success,Debug build completed.,1)
+	@echo
 
 test:
-	$(call __status,info,Running workspace test suite...,2)
-	@$(CARGO) run --quiet -p kuatiar --bin kuatiar-test
+	@$(call __title,Test Execution,1)
+	$(call run_cargo_test)
 
 check:
-	$(call ui_title,Kuatiar Quality Gates,0)
-	$(call ui_title,Static Analysis & Formatting,1)
-	@$(MAKE) --no-print-directory fmt
-	@$(MAKE) --no-print-directory clippy
-	$(call ui_title,Test Execution,1)
-	@$(MAKE) --no-print-directory test
-	$(call __status,success,All quality gates verified.,1)
+	@$(call __title,Kuatiar Quality Gates,0)
+	@$(call __title,Static Analysis & Formatting,1)
+	@$(call __info,Checking Rust formatting (cargo fmt)...,2)
+	@$(CARGO) fmt --all -- --check
+	@$(call __info,Running Clippy lints (-D warnings)...,2)
+	@$(CARGO) clippy --workspace --all-targets -- -D warnings
+	@echo
+	@$(call __title,Test Execution,1)
+	$(call run_cargo_test)
+	@$(call __success,All quality gates verified.,1)
+	@echo
 
 showcase:
-	$(call ui_title,Kuatiar Visual Showcase,0)
+	@$(call __title,KUATIAR VISUAL SHOWCASE,0)
+	@$(call __line,0,solid,strong,)
 	@$(CARGO) run --quiet -p kuatiar --example showcase
 
 install: build
-	$(call ui_title,Installing Kuatiar ($(PREFIX)),0)
-	$(call ui_title,Filesystem Layout Deployment,1)
-	$(call __status,info,Installing kuatiar binary to $(DESTDIR)$(BINDIR)/kuatiar...,2)
+	@$(call __title,Installing Kuatiar ($(PREFIX)),0)
+	@$(call __title,Filesystem Layout Deployment,1)
+	@$(call __info,Installing kuatiar binary to $(DESTDIR)$(BINDIR)/kuatiar...,2)
 	@$(INSTALL) -Dm755 "$(BIN_SRC)" "$(DESTDIR)$(BINDIR)/kuatiar"
-	$(call __status,info,Installing shell/make/cmake modules to $(DESTDIR)$(DATADIR)...,2)
-	@$(INSTALL) -Dm644 "share/shell/kuatiar.sh" "$(DESTDIR)$(DATADIR)/kuatiar.sh"
-	@$(INSTALL) -Dm644 "share/make/kuatiar.mk" "$(DESTDIR)$(DATADIR)/kuatiar.mk"
-	@$(INSTALL) -Dm644 "share/cmake/Kuatiar.cmake" "$(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake"
-	$(call __status,info,Installing system themes to $(DESTDIR)$(THEMEDIR)...,2)
-	$(call ui_table,Installation Summary,Component,Destination,\
-		-r "CLI Binary=$(DESTDIR)$(BINDIR)/kuatiar" \
-		-r "Shell & Make=$(DESTDIR)$(DATADIR)/" \
-		-r "CMake Module=$(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake" \
-		-r "System Themes=$(DESTDIR)$(THEMEDIR)/")
-	$(call __status,success,Kuatiar installed successfully.,1)
+	@$(call __info,Installing shell/make/cmake modules to $(DESTDIR)$(PREFIX)...,2)
+	@$(INSTALL) -Dm644 "helpers/shell/kuatiar.sh" "$(DESTDIR)$(SHELLDIR)/kuatiar.sh"
+	@$(INSTALL) -Dm644 "helpers/make/kuatiar.mk" "$(DESTDIR)$(GMAKEDIR)/kuatiar.mk"
+	@$(INSTALL) -Dm644 "helpers/make/fallback.mk" "$(DESTDIR)$(GMAKEDIR)/fallback.mk"
+	@$(INSTALL) -Dm644 "helpers/cmake/Kuatiar.cmake" "$(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake"
+	@$(INSTALL) -Dm644 "man/kuatiar.1" "$(DESTDIR)$(MANDIR)/kuatiar.1"
+	@$(call __title,Installation Summary,1)
+	@$(call __item,CLI Binary   → $(DESTDIR)$(BINDIR)/kuatiar,2)
+	@$(call __item,Shell Helper → $(DESTDIR)$(SHELLDIR)/kuatiar.sh,2)
+	@$(call __item,Make Helper  → $(DESTDIR)$(GMAKEDIR)/kuatiar.mk,2)
+	@$(call __item,Make Fallback→ $(DESTDIR)$(GMAKEDIR)/fallback.mk,2)
+	@$(call __item,CMake Module → $(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake,2)
+	@$(call __item,Manual Page  → $(DESTDIR)$(MANDIR)/kuatiar.1,2)
+	@$(call __success,Kuatiar installed successfully.,1)
+	@echo
 
 uninstall:
-	$(call ui_title,Uninstalling Kuatiar ($(PREFIX)),0)
+	@$(call __title,Uninstalling Kuatiar ($(PREFIX)),0)
 	@$(RM) "$(DESTDIR)$(BINDIR)/kuatiar"
-	@$(RM) "$(DESTDIR)$(DATADIR)/kuatiar.sh"
-	@$(RM) "$(DESTDIR)$(DATADIR)/kuatiar.mk"
+	@$(RM) "$(DESTDIR)$(SHELLDIR)/kuatiar.sh"
+	@$(RM) "$(DESTDIR)$(GMAKEDIR)/kuatiar.mk"
+	@$(RM) "$(DESTDIR)$(GMAKEDIR)/fallback.mk"
 	@$(RM) "$(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake"
-	-@rmdir -p "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(CMAKEDIR)" "$(DESTDIR)$(THEMEDIR)" 2>/dev/null || true
-	$(call __status,success,Kuatiar uninstalled.,1)
+	@$(RM) "$(DESTDIR)$(MANDIR)/kuatiar.1"
+	-@rmdir -p "$(DESTDIR)$(SHELLDIR)" "$(DESTDIR)$(GMAKEDIR)" "$(DESTDIR)$(CMAKEDIR)" "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(INCLUDEDIR)" 2>/dev/null || true
+	@$(call __success,Kuatiar uninstalled.,1)
+	@echo
 
 clean:
-	$(call ui_title,Cleaning Build Artifacts,0)
+	@$(call __title,Cleaning Build Artifacts,0)
 	@$(CARGO) clean
-	$(call __status,success,Workspace cleaned.,1)
+	@$(call __success,Workspace cleaned.,1)
+	@echo

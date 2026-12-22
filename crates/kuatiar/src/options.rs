@@ -1,5 +1,5 @@
 //! @file options.rs
-//! @brief Builder configuration methods and title options for `ConsoleReporter`.
+//! @brief Builder configuration methods for `ConsoleReporter`.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -8,14 +8,6 @@ use std::io::Write;
 
 use crate::reporter::ConsoleReporter;
 use crate::theme::Theme;
-
-#[derive(Debug, Clone, Default)]
-pub struct TitleOptions<'a> {
-    pub up_line: Option<&'a str>,
-    pub sub_line: Option<&'a str>,
-    pub no_sub_line: bool,
-    pub color_token: Option<&'a str>,
-}
 
 impl ConsoleReporter {
     #[must_use]

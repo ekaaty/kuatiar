@@ -1,5 +1,5 @@
 //! @file theme.rs
-//! @brief Semantic theme representation, color mapping, and XDG `themerc` persistence.
+//! @brief Semantic theme representation, color mapping, dynamic tinting, and XDG `themerc` persistence.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -13,7 +13,9 @@ use thiserror::Error;
 
 pub use crate::defaults::MAX_THEME_BYTES;
 use crate::defaults::{DEFAULT_PALETTE, STYLE_DEFAULTS};
-use crate::style::{parse_style_expr, rgb_to_hex};
+use crate::style::{parse_hex_rgb, parse_style_expr, rgb_to_hex};
+
+const MAX_INI_VALUE_LEN: usize = 128;
 
 #[derive(Debug, Error)]
 pub enum ThemeError {
@@ -41,18 +43,16 @@ pub struct Theme {
 impl Theme {
     #[must_use]
     pub fn builtin_default() -> Self {
-        let colors = DEFAULT_PALETTE
-            .iter()
-            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-            .collect();
-        let styles = STYLE_DEFAULTS
-            .iter()
-            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
-            .collect();
         Self {
             name: "Default".to_string(),
-            colors,
-            styles,
+            colors: DEFAULT_PALETTE
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect(),
+            styles: STYLE_DEFAULTS
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect(),
         }
     }
 
@@ -63,24 +63,41 @@ impl Theme {
 
     #[must_use]
     pub fn get<'a>(&'a self, token: &str, fallback: &'a str) -> &'a str {
-        if let Some(c) = self.colors.get(token) {
-            return c.as_str();
-        }
-        if let Some(c) = self.colors.get(fallback) {
-            return c.as_str();
-        }
-        fallback
+        self.colors
+            .get(token)
+            .or_else(|| self.colors.get(fallback))
+            .map_or(fallback, String::as_str)
+    }
+
+    /// Blends `base_token` with `overlay_token` using `alpha` (`0.0..=1.0`).
+    #[must_use]
+    pub fn tint_color(&self, base_token: &str, overlay_token: &str, alpha: f32) -> String {
+        let base_hex = self.get(base_token, base_token);
+        let overlay_hex = self.get(overlay_token, overlay_token);
+        let Some((br, bg, bb)) = parse_hex_rgb(base_hex) else {
+            return "#232629".to_string();
+        };
+        let Some((ar, ag, ab)) = parse_hex_rgb(overlay_hex) else {
+            return base_hex.to_string();
+        };
+        let t = alpha.clamp(0.0, 1.0);
+        let mix = |base: u8, overlay: u8| -> u8 {
+            ((f32::from(base) * (1.0 - t)) + (f32::from(overlay) * t)).round() as u8
+        };
+        format!("#{:02x}{:02x}{:02x}", mix(br, ar), mix(bg, ag), mix(bb, ab))
+    }
+
+    /// Blends `bg_normal` (`Colors:View.BackgroundNormal`) with `token` using `alpha` (`0.0..=1.0`).
+    #[must_use]
+    pub fn tint_background(&self, token: &str, alpha: f32) -> String {
+        self.tint_color("bg_normal", token, alpha)
     }
 
     #[must_use]
     pub fn resolve_style(&self, token_or_expr: &str) -> Style {
         let trimmed = token_or_expr.trim();
         if let Some(hex) = self.colors.get(trimmed) {
-            let modifier = self
-                .styles
-                .get(trimmed)
-                .map(String::as_str)
-                .unwrap_or("none");
+            let modifier = self.styles.get(trimmed).map_or("none", String::as_str);
             let combined = if modifier == "none" || modifier.is_empty() {
                 hex.clone()
             } else {
@@ -105,18 +122,18 @@ impl Theme {
                 continue;
             }
             if let Some((k, v)) = trimmed.split_once('=') {
-                raw.insert(format!("{section}.{}", k.trim()), v.trim().to_string());
+                if let Some(clean_val) = sanitize_ini_value(v) {
+                    raw.insert(format!("{section}.{}", k.trim()), clean_val);
+                }
             }
         }
 
-        let name = raw
+        let mut base = Self::builtin_default();
+        base.name = raw
             .get("General.Name")
             .filter(|s| !s.is_empty())
             .cloned()
-            .unwrap_or_else(|| source_name.to_string());
-
-        let mut base = Self::builtin_default();
-        base.name = name;
+            .unwrap_or_else(|| sanitize_ini_value(source_name).unwrap_or_else(|| "custom".into()));
 
         if raw.keys().any(|k| k.starts_with("Colors.")) {
             for (full_key, val) in &raw {
@@ -129,76 +146,82 @@ impl Theme {
             return base;
         }
 
-        let pick = |keys: &[&str], token: &str| -> String {
-            for k in keys {
-                if let Some(v) = raw.get(*k) {
-                    if let Some(hex) = rgb_to_hex(v) {
-                        return hex;
-                    }
-                }
+        let groups: [(&[&str], &str, &[&str]); 11] = [
+            (
+                &["Colors:View.ForegroundNormal", "Foreground.Color"],
+                "default",
+                &["default", "file", "white"],
+            ),
+            (
+                &["Colors:View.BackgroundNormal", "Background.Color"],
+                "bg_normal",
+                &["bg_normal"],
+            ),
+            (
+                &["Colors:View.BackgroundAlternate", "BackgroundIntense.Color"],
+                "bg_alt",
+                &["bg_alt"],
+            ),
+            (
+                &["Colors:View.ForegroundInactive", "Color0Intense.Color"],
+                "gray",
+                &["gray", "muted", "title_5"],
+            ),
+            (
+                &[
+                    "Colors:Window.ForegroundInactive",
+                    "Colors:View.ForegroundInactive",
+                ],
+                "border",
+                &["border"],
+            ),
+            (
+                &["Colors:View.ForegroundLink", "Color4.Color"],
+                "info",
+                &["link", "folder", "title_2", "info", "blue"],
+            ),
+            (
+                &["Colors:View.DecorationFocus", "Color6.Color"],
+                "title_0",
+                &[
+                    "highlight",
+                    "title_0",
+                    "title_1",
+                    "title_3",
+                    "title_4",
+                    "cyan",
+                ],
+            ),
+            (
+                &["Colors:View.ForegroundPositive", "Color2.Color"],
+                "success",
+                &["success", "green"],
+            ),
+            (
+                &["Colors:View.ForegroundNeutral", "Color3.Color"],
+                "warning",
+                &["object", "warning", "yellow"],
+            ),
+            (
+                &["Colors:View.ForegroundNegative", "Color1.Color"],
+                "error",
+                &["error", "critical", "red"],
+            ),
+            (
+                &["Colors:View.ForegroundVisited", "Color5.Color"],
+                "debug",
+                &["debug", "magenta"],
+            ),
+        ];
+
+        for (keys, fallback_tok, targets) in groups {
+            let resolved = keys
+                .iter()
+                .find_map(|k| raw.get(*k).and_then(|v| rgb_to_hex(v)))
+                .unwrap_or_else(|| base.colors[fallback_tok].clone());
+            for target in targets {
+                base.colors.insert((*target).to_string(), resolved.clone());
             }
-            base.colors[token].clone()
-        };
-
-        let fg = pick(
-            &["Colors:View.ForegroundNormal", "Foreground.Color"],
-            "default",
-        );
-        let gray = pick(
-            &["Colors:View.ForegroundInactive", "Color0Intense.Color"],
-            "gray",
-        );
-        let border = pick(
-            &[
-                "Colors:Window.ForegroundInactive",
-                "Colors:View.ForegroundInactive",
-            ],
-            "border",
-        );
-        let link = pick(&["Colors:View.ForegroundLink", "Color4.Color"], "info");
-        let focus = pick(&["Colors:View.DecorationFocus", "Color6.Color"], "title_0");
-        let pos = pick(
-            &["Colors:View.ForegroundPositive", "Color2.Color"],
-            "success",
-        );
-        let neu = pick(
-            &["Colors:View.ForegroundNeutral", "Color3.Color"],
-            "warning",
-        );
-        let neg = pick(&["Colors:View.ForegroundNegative", "Color1.Color"], "error");
-        let vis = pick(&["Colors:View.ForegroundVisited", "Color5.Color"], "debug");
-
-        for (k, v) in [
-            ("default", fg.clone()),
-            ("gray", gray.clone()),
-            ("muted", gray.clone()),
-            ("border", border),
-            ("highlight", focus.clone()),
-            ("link", link.clone()),
-            ("folder", link.clone()),
-            ("file", fg.clone()),
-            ("object", neu.clone()),
-            ("title_0", focus.clone()),
-            ("title_1", focus.clone()),
-            ("title_2", link.clone()),
-            ("title_3", focus.clone()),
-            ("title_4", focus.clone()),
-            ("title_5", gray),
-            ("info", link.clone()),
-            ("success", pos.clone()),
-            ("warning", neu.clone()),
-            ("error", neg.clone()),
-            ("critical", neg.clone()),
-            ("debug", vis.clone()),
-            ("red", neg),
-            ("green", pos),
-            ("yellow", neu),
-            ("blue", link),
-            ("magenta", vis),
-            ("cyan", focus),
-            ("white", fg),
-        ] {
-            base.colors.insert(k.to_string(), v);
         }
 
         for (full_key, val) in &raw {
@@ -267,4 +290,12 @@ impl Theme {
         }
         Self::builtin_default()
     }
+}
+
+fn sanitize_ini_value(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.len() > MAX_INI_VALUE_LEN || trimmed.chars().any(char::is_control) {
+        return None;
+    }
+    Some(trimmed.to_string())
 }
