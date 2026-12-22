@@ -8,6 +8,7 @@ use owo_colors::OwoColorize;
 
 use crate::options::TitleOptions;
 use crate::reporter::ConsoleReporter;
+use crate::style::visible_width;
 
 #[derive(Debug, Clone)]
 pub struct TableRow(pub Vec<String>);
@@ -184,11 +185,11 @@ fn compute_column_widths(data: &TableData, term_width: usize) -> Vec<usize> {
 
     let mut max_w = vec![4usize; cols];
     for (i, h) in data.headers.iter().enumerate() {
-        max_w[i] = max_w[i].max(h.chars().count());
+        max_w[i] = max_w[i].max(visible_width(h));
     }
     for row in &data.rows {
         for (i, cell) in row.0.iter().enumerate() {
-            max_w[i] = max_w[i].max(cell.chars().count());
+            max_w[i] = max_w[i].max(visible_width(cell));
         }
     }
 
@@ -218,7 +219,9 @@ where
             if i == last {
                 paint(raw)
             } else {
-                paint(&format!("{raw:<w$}   "))
+                let pad = w.saturating_sub(visible_width(raw));
+                let padded = format!("{raw}{}   ", " ".repeat(pad));
+                paint(&padded)
             }
         })
         .collect()

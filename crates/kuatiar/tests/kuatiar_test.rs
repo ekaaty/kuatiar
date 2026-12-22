@@ -122,3 +122,83 @@ fn test_headless_rendering_hierarchy_and_widgets() {
         );
     }
 }
+
+#[test]
+fn test_visible_width_ignores_csi_and_osc8() {
+    use kuatiar::{visible_width, TextSpan};
+
+    let esc = '\x1b';
+    let bel = '\x07';
+    let uri = "file:///docs";
+    let osc_st = format!("{esc}]8;;{uri}{esc}\\Docs{esc}]8;;{esc}\\");
+    let osc_bel = format!("{esc}]8;;{uri}{bel}Docs{esc}]8;;{bel}");
+
+    assert_eq!(visible_width("\x1b[1;32mactive\x1b[0m"), 6);
+    assert_eq!(visible_width(&osc_st), 4);
+    assert_eq!(visible_width(&osc_bel), 4);
+    assert_eq!(visible_width("✔ OK"), 4);
+    assert_eq!(visible_width("漢字"), 4);
+
+    let link_rendered = TextSpan::link("Docs", uri).render(&Theme::builtin_default(), true);
+    assert_eq!(visible_width(&link_rendered), 4);
+}
+
+#[test]
+fn test_wrap_visible_preserves_ansi_across_breaks() {
+    use kuatiar::{visible_width, wrap_visible};
+
+    let styled = "\x1b[1;32mabcdefghij\x1b[0m";
+    let wrapped = wrap_visible(styled, 4);
+
+    assert_eq!(wrapped.len(), 3);
+    assert_eq!(visible_width(&wrapped[0]), 4);
+    assert_eq!(visible_width(&wrapped[1]), 4);
+    assert_eq!(visible_width(&wrapped[2]), 2);
+    assert!(wrapped[0].ends_with("\x1b[0m"));
+    assert!(wrapped[1].starts_with("\x1b[1;32m"));
+}
+
+#[test]
+fn test_richtext_and_styled_table_alignment() {
+    use kuatiar::{visible_width, RichText, TextSpan};
+
+    let theme = Theme::builtin_default();
+    let rt = RichText::new()
+        .push(TextSpan::bold("State: "))
+        .push(TextSpan::link("Docs", "https://ekaaty.com"));
+
+    let rich_rendered = rt.render(&theme, true);
+    let plain_rendered = rt.render(&theme, false);
+
+    assert_eq!(visible_width(&rich_rendered), 11);
+    assert_eq!(plain_rendered, "State: Docs (https://ekaaty.com)");
+
+    let out_buf = SharedBuffer::default();
+    let err_buf = SharedBuffer::default();
+    let mut ui = ConsoleReporter::new()
+        .with_writers(out_buf.clone(), err_buf)
+        .with_rich(true)
+        .with_width(60);
+
+    ui.table(&TableData {
+        title: String::new(),
+        headers: vec!["Service".to_string(), "State".to_string()],
+        rows: vec![
+            TableRow::new("sshd", "\x1b[1;32mactive\x1b[0m"),
+            TableRow::new("firewalld", "active"),
+        ],
+    });
+
+    let rendered_lines: Vec<String> = out_buf
+        .as_string()
+        .lines()
+        .filter(|l| l.contains("active"))
+        .map(ToString::to_string)
+        .collect();
+
+    assert_eq!(rendered_lines.len(), 2);
+    assert_eq!(
+        visible_width(&rendered_lines[0]),
+        visible_width(&rendered_lines[1])
+    );
+}
