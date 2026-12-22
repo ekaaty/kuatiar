@@ -47,6 +47,17 @@ pub enum Commands {
         action: ThemeAction,
     },
 
+    /// Render text styled with a semantic theme token
+    Color {
+        #[arg(short = 't', long = "token", default_value = "default")]
+        token: String,
+        #[arg(short = 'b', long)]
+        bold: bool,
+        #[arg(short = 'n', long)]
+        no_newline: bool,
+        text: Vec<String>,
+    },
+
     /// Render a semantic section title
     Title {
         #[arg(short = 'l', long, default_value_t = 0)]
@@ -54,7 +65,7 @@ pub enum Commands {
         #[arg(short = 'c', long)]
         color: Option<String>,
         #[arg(long)]
-        no_sub_line: bool,
+        no_rule_after: bool,
         text: Vec<String>,
     },
 
@@ -96,8 +107,94 @@ pub enum Commands {
         title: String,
         #[arg(short = 'H', long, default_value = "")]
         headers: String,
+        #[arg(long)]
+        no_borders: bool,
+        #[arg(long)]
+        key_color: Option<String>,
         #[arg(short = 'r', long = "row")]
         rows: Vec<String>,
+    },
+
+    /// Render a fenced code block container
+    Code {
+        #[arg(long)]
+        lang: Option<String>,
+        #[arg(short = 'n', long)]
+        line_numbers: bool,
+        #[arg(short = 'l', long, default_value_t = 1)]
+        level: usize,
+        #[arg(short = 'w', long)]
+        width: Option<usize>,
+        code: Vec<String>,
+    },
+
+    /// Render a vertical-accent blockquote
+    Quote {
+        #[arg(short = 'l', long, default_value_t = 1)]
+        level: usize,
+        text: Vec<String>,
+    },
+
+    /// Render a GitHub-Flavored Markdown semantic callout alert
+    Alert {
+        #[arg(short = 't', long = "type", default_value = "note")]
+        kind: String,
+        #[arg(short = 'c', long)]
+        compact: bool,
+        text: Vec<String>,
+    },
+
+    /// Render a contrasting pill label
+    Label {
+        #[arg(short = 't', long = "token", default_value = "info")]
+        token: String,
+        text: Vec<String>,
+    },
+
+    /// Render an icon-prefixed contrasting badge pill
+    Badge {
+        #[arg(short = 'i', long, default_value = "✔")]
+        icon: String,
+        #[arg(short = 't', long = "token", default_value = "success")]
+        token: String,
+        text: Vec<String>,
+    },
+
+    /// Render a horizontal or vertical bar primitive
+    Bar {
+        #[arg(short = 'd', long, default_value = "horizontal")]
+        direction: String,
+        #[arg(short = 's', long, default_value = "strong")]
+        style: String,
+        #[arg(short = 'n', long, default_value_t = 24)]
+        length: usize,
+        #[arg(short = 'r', long, default_value_t = 1.0)]
+        ratio: f64,
+        #[arg(short = 't', long = "token", default_value = "highlight")]
+        token: String,
+        #[arg(short = 'l', long, default_value_t = 1)]
+        level: usize,
+    },
+
+    /// Render a percentage progress gauge with optional threshold bands
+    Progress {
+        value: f64,
+        #[arg(short = 'm', long, default_value_t = 100.0)]
+        max: f64,
+        #[arg(short = 'L', long)]
+        label: Option<String>,
+        #[arg(short = 'p', long, default_value = "side")]
+        placement: String,
+        #[arg(short = 'e', long)]
+        embedded: bool,
+        #[arg(short = 'w', long, default_value_t = 24)]
+        width: usize,
+        #[arg(short = 't', long = "token", default_value = "highlight")]
+        token: String,
+        #[arg(long)]
+        soft: Option<f64>,
+        #[arg(long)]
+        hard: Option<f64>,
     },
 
     /// Render a horizontal workflow diagram
@@ -130,15 +227,15 @@ pub fn build_reporter(cli: &Cli) -> ConsoleReporter {
 
     let mut reporter = ConsoleReporter::new().with_theme(theme);
 
-    match cli.output.trim().to_ascii_lowercase().as_str() {
-        "rich" | "ansi" => reporter = reporter.with_rich(true).with_json(false),
-        "plain" | "text" => reporter = reporter.with_rich(false).with_json(false),
-        "json" | "jsonl" | "gui" => reporter = reporter.with_json(true),
-        _ => {
-            if OutputMode::from_env() == OutputMode::Json {
-                reporter = reporter.with_json(true);
-            }
-        }
+    let mode = match OutputMode::parse(&cli.output) {
+        OutputMode::Auto => OutputMode::from_env(),
+        explicit => explicit,
+    };
+    match mode {
+        OutputMode::Rich => reporter = reporter.with_rich(true).with_json(false),
+        OutputMode::Plain => reporter = reporter.with_rich(false).with_json(false),
+        OutputMode::Json => reporter = reporter.with_json(true),
+        OutputMode::Auto => {}
     }
 
     if let Some(w) = cli.width {

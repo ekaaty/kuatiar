@@ -6,8 +6,10 @@
 
 pub const MAX_THEME_BYTES: usize = 65_536;
 
-pub const DEFAULT_PALETTE: [(&str, &str); 28] = [
+pub const DEFAULT_PALETTE: [(&str, &str); 30] = [
     ("default", "#fcfcfc"),
+    ("bg_normal", "#232629"),
+    ("bg_alt", "#31363b"),
     ("gray", "#a1a9b1"),
     ("muted", "#a1a9b1"),
     ("border", "#6c737a"),

@@ -8,6 +8,7 @@ This knowledge base consolidates the repository's reusable architectural pattern
 - **[`AGENTS.md`](../AGENTS.md):** Root operational boundaries, toolchain discovery, Git/PR workflow, the 13 Clean Code principles, and Doxygen/SPDX header mandates.
 - **[`README.md`](../README.md):** Project overview, purpose, high-level architecture summary, and setup instructions.
 - **[`LICENSE`](../LICENSE) / `LICENSE.md` / `LICENSES/`:** Authoritative project license text(s) governing `SPDX-License-Identifier` headers.
+- **[`best-practices.md`](best-practices.md):** Coding conduct governing parameterized constructors, decoupled descriptors, and pragmatic YAGNI boundaries.
 - **[`project.md`](project.md):** Repository-specific architecture, threat model, directory permissions, roadmap, and verification commands.
 - **[`bibliography.md`](bibliography.md):** Normative standards (IETF, MITRE CWE, CISA, POSIX, IEEE, LGPD/GDPR) and technical literature.
 

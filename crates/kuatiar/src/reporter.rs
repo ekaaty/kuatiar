@@ -1,5 +1,5 @@
 //! @file reporter.rs
-//! @brief Core CLI rendering engine with TrueColor ANSI styling and plain-text fallback.
+//! @brief Generic `Reporter` and `Widget` contracts plus `ConsoleReporter` terminal implementation.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -7,15 +7,92 @@
 use std::env;
 use std::io::{self, IsTerminal, Write};
 
-use owo_colors::OwoColorize;
-use serde_json::json;
+use serde::Serialize;
+use serde_json::{json, Value};
 use terminal_size::{terminal_size, Width};
 
-use crate::options::TitleOptions;
-use crate::protocol::OutputMode;
-use crate::specs::{resolve_line_glyph, resolve_status_spec};
-use crate::symbols::{bullet_for_level, title_indicator_for_level, MISC_NONE};
+use crate::primitives::{CellStyle, Line, LineSource, LineStyle};
+use crate::protocol::{OutputMode, PROTOCOL_VERSION};
 use crate::theme::Theme;
+use crate::widgets::{
+    Alert, AlertKind, Bar, BarOptions, BarStyle, Blockquote, CodeBox, CodeBoxOptions, Flux,
+    JsonDump, ListItem, ListMarker, Pill, Progress, ProgressOptions, Rule, Table, TableData,
+    TableStyleConfig, TextBox, TextBoxOptions, Title, TitleOptions,
+};
+
+pub trait Widget {
+    fn render(&self, reporter: &mut (impl Reporter + ?Sized));
+}
+
+pub trait Reporter {
+    fn theme(&self) -> &Theme;
+    fn is_rich(&self) -> bool;
+    fn is_json(&self) -> bool;
+    fn terminal_width(&self, level: usize) -> usize;
+    fn write_stdout(&mut self, text: &str);
+    fn write_stderr(&mut self, text: &str);
+
+    fn render<W: Widget + ?Sized>(&mut self, widget: &W) {
+        widget.render(self);
+    }
+
+    fn emit_event(&mut self, event: &str, payload: Value) {
+        let mut obj = serde_json::Map::new();
+        obj.insert("version".to_string(), json!(PROTOCOL_VERSION));
+        obj.insert("event".to_string(), json!(event));
+        if let Value::Object(fields) = payload {
+            for (k, v) in fields {
+                obj.insert(k, v);
+            }
+        }
+        if let Ok(serialized) = serde_json::to_string(&Value::Object(obj)) {
+            self.write_stdout(&serialized);
+        }
+    }
+
+    fn color(&self, text: &str, token: &str) -> String {
+        Line::new(
+            LineSource::Text(text, CellStyle::new(token, false)),
+            LineStyle::default(),
+        )
+        .render(self.theme(), self.is_rich())
+    }
+
+    fn bold(&self, text: &str, token: &str) -> String {
+        let mut style = CellStyle::new(token, false);
+        style.bold = true;
+        Line::new(LineSource::Text(text, style), LineStyle::default())
+            .render(self.theme(), self.is_rich())
+    }
+
+    fn format_message(&self, msg: &str, level: usize, color_token: &str) -> String {
+        let cleaned = color_token.trim();
+        let line_style = LineStyle {
+            indent: level,
+            ..Default::default()
+        };
+        if !self.is_rich() || cleaned.is_empty() || cleaned.eq_ignore_ascii_case("none") {
+            let indent = "  ".repeat(level);
+            return format!("{indent}{msg}");
+        }
+
+        let cell_style = CellStyle::new(cleaned, false);
+        let styled_lines: Vec<String> = msg
+            .split('\n')
+            .enumerate()
+            .map(|(i, line)| {
+                let st = if i == 0 {
+                    line_style.clone()
+                } else {
+                    LineStyle::default()
+                };
+                Line::new(LineSource::Text(line, cell_style.clone()), st).render(self.theme(), true)
+            })
+            .collect();
+
+        styled_lines.join("\n")
+    }
+}
 
 pub struct ConsoleReporter {
     pub theme: Theme,
@@ -67,50 +144,35 @@ impl ConsoleReporter {
     }
 
     #[must_use]
-    pub fn tab(level: usize) -> String {
-        "  ".repeat(level)
+    pub fn color(&self, text: &str, token: &str) -> String {
+        Reporter::color(self, text, token)
+    }
+
+    #[must_use]
+    pub fn bold(&self, text: &str, token: &str) -> String {
+        Reporter::bold(self, text, token)
     }
 
     #[must_use]
     pub fn format_message(&self, msg: &str, level: usize, color_token: &str) -> String {
-        let indent = Self::tab(level);
-        let cleaned = color_token.trim();
-        if !self.use_rich || cleaned.is_empty() || cleaned.eq_ignore_ascii_case("none") {
-            return format!("{indent}{msg}");
-        }
-
-        let style = self.theme.resolve_style(cleaned);
-        let styled_lines: Vec<String> = msg
-            .split('\n')
-            .map(|line| {
-                if line.is_empty() {
-                    String::new()
-                } else {
-                    line.style(style).to_string()
-                }
-            })
-            .collect();
-
-        format!("{indent}{}", styled_lines.join("\n"))
+        Reporter::format_message(self, msg, level, color_token)
     }
 
     pub fn write_stdout(&mut self, text: &str) {
-        let _ = writeln!(self.stdout, "{text}");
+        Reporter::write_stdout(self, text);
     }
 
     pub fn write_stderr(&mut self, text: &str) {
-        let _ = writeln!(self.stderr, "{text}");
+        Reporter::write_stderr(self, text);
     }
 
     #[must_use]
     pub fn terminal_width(&self, level: usize) -> usize {
-        let columns = self.fixed_width.unwrap_or_else(|| {
-            terminal_size()
-                .map(|(Width(w), _)| w as usize)
-                .filter(|&w| w > 0)
-                .unwrap_or(80)
-        });
-        columns.saturating_sub(level * 2 + 4).max(10)
+        Reporter::terminal_width(self, level)
+    }
+
+    pub fn render<W: Widget + ?Sized>(&mut self, widget: &W) {
+        Reporter::render(self, widget);
     }
 
     pub fn line(
@@ -120,126 +182,148 @@ impl ConsoleReporter {
         line_type: Option<&str>,
         style: Option<&str>,
     ) {
-        if self.json_mode {
-            self.emit_event(
-                "line",
-                json!({ "level": level, "color": color_token, "line_type": line_type, "style": style }),
-            );
-            return;
-        }
-        if level < 0 {
-            return;
-        }
-        let ulevel = level as usize;
-
-        let default_key = format!("title_{ulevel}");
-        let resolved_color = color_token
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| self.theme.get(&default_key, "default"));
-
-        let glyph = resolve_line_glyph(ulevel, line_type, style);
-        let rendered_line = format!(" {}", glyph.repeat(self.terminal_width(ulevel)));
-        let formatted = self.format_message(&rendered_line, ulevel, resolved_color);
-        self.write_stdout(&formatted);
+        self.render(&Rule::new(level, color_token, line_type, style));
     }
 
     pub fn title(&mut self, text: &str, level: isize) {
-        self.title_with_options(text, level, TitleOptions::default());
+        self.render(&Title::new(text, level, TitleOptions::default()));
     }
 
     pub fn title_with_options(&mut self, text: &str, level: isize, opts: TitleOptions<'_>) {
-        if self.json_mode {
-            self.emit_event(
-                "title",
-                json!({ "text": text, "level": level, "color": opts.color_token, "no_sub_line": opts.no_sub_line }),
-            );
-            return;
-        }
-
-        let indicator = title_indicator_for_level(level);
-        if let Some(up) = opts.up_line {
-            self.line(level, opts.color_token, None, Some(up));
-        }
-
-        let display_level = if level < 0 { 1 } else { level as usize };
-        let resolved_color = opts.color_token.unwrap_or(match level {
-            0 => "title_0",
-            1 => "title_1",
-            2 => "title_2",
-            3 => "title_3",
-            4 => "title_4",
-            5 => "title_5",
-            _ => "default",
-        });
-
-        let header = self.format_message(
-            &format!("{indicator} {}", text.to_uppercase()),
-            display_level,
-            resolved_color,
-        );
-        self.write_stdout(&format!("\n {header}"));
-
-        if !opts.no_sub_line {
-            self.line(level, opts.color_token, None, opts.sub_line);
-        }
+        self.render(&Title::new(text, level, opts));
     }
 
     pub fn item(&mut self, msg: &str, level: usize, nested: bool, custom_symbol: Option<&str>) {
-        if self.json_mode {
-            self.emit_event(
-                "item",
-                json!({ "message": msg, "level": level, "nested": nested, "symbol": custom_symbol }),
-            );
-            return;
-        }
-        let target_level = if nested { level + 1 } else { level };
-        let bullet = custom_symbol
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| bullet_for_level(target_level));
-
-        let indent = Self::tab(target_level);
-        if !self.use_rich {
-            self.write_stdout(&format!("{indent}{bullet} {msg}"));
-            return;
-        }
-
-        let base_style = self.theme.resolve_style("gray");
-        let bullet_rendered = bullet.style(base_style.bold()).to_string();
-        let msg_rendered = format!(" {msg}").style(base_style).to_string();
-        self.write_stdout(&format!("{indent}{bullet_rendered}{msg_rendered}"));
+        self.render(&ListItem::new(
+            msg,
+            level,
+            ListMarker::Bullet {
+                nested,
+                custom: custom_symbol,
+            },
+        ));
     }
 
     pub fn status(&mut self, level_type: &str, msg: &str, indent_level: usize) {
-        let normalized = level_type.trim().to_ascii_lowercase();
-        let spec = resolve_status_spec(&normalized);
+        self.render(&ListItem::new(
+            msg,
+            indent_level,
+            ListMarker::Status(level_type),
+        ));
+    }
 
-        if self.json_mode {
-            self.emit_event(
-                "status",
-                json!({ "kind": normalized, "message": msg, "level": indent_level, "stderr": spec.is_error }),
-            );
-            return;
-        }
-        let indent = Self::tab(indent_level);
-        let formatted = if !self.use_rich {
-            if spec.symbol == MISC_NONE {
-                format!("{indent} {msg}")
-            } else {
-                format!("{indent}{} {msg}", spec.symbol)
-            }
-        } else if spec.symbol == MISC_NONE {
-            format!("{indent} {msg}")
-        } else {
-            let base_style = self.theme.resolve_style(spec.token);
-            let sym_rendered = spec.symbol.style(base_style.bold()).to_string();
-            let msg_rendered = format!(" {msg}").style(base_style).to_string();
-            format!("{indent}{sym_rendered}{msg_rendered}")
-        };
+    pub fn label(&mut self, text: &str, bg_token: &str) {
+        self.render(&Pill::new(text, None, bg_token));
+    }
 
-        if spec.is_error {
-            self.write_stderr(&formatted);
-        } else {
-            self.write_stdout(&formatted);
-        }
+    pub fn badge(&mut self, icon: &str, text: &str, bg_token: &str) {
+        self.render(&Pill::new(text, Some(icon), bg_token));
+    }
+
+    pub fn flux_diagram(&mut self, steps: &[impl AsRef<str>], label: &str) {
+        self.render(&Flux::new(steps, label));
+    }
+
+    pub fn textbox(&mut self, content: &str) {
+        self.render(&TextBox::new(content, TextBoxOptions::default()));
+    }
+
+    pub fn textbox_with_options(&mut self, content: &str, opts: &TextBoxOptions<'_>) {
+        self.render(&TextBox::new(content, opts.clone()));
+    }
+
+    pub fn codebox(&mut self, code: &str, language: Option<&str>, line_numbers: bool) {
+        self.render(&CodeBox::new(
+            code,
+            CodeBoxOptions {
+                language,
+                line_numbers,
+                ..Default::default()
+            },
+        ));
+    }
+
+    pub fn codebox_with_options(&mut self, code: &str, opts: &CodeBoxOptions<'_>) {
+        self.render(&CodeBox::new(code, opts.clone()));
+    }
+
+    pub fn blockquote(&mut self, text: &str, level: usize) {
+        self.render(&Blockquote::new(text, level));
+    }
+
+    pub fn alert(&mut self, kind: AlertKind, text: &str, compact: bool) {
+        self.render(&Alert::new(kind, text, compact));
+    }
+
+    pub fn bar(&mut self, length: usize, style: BarStyle, color_token: &str) {
+        self.render(&Bar::new(BarOptions {
+            length,
+            style,
+            color_token,
+            ..Default::default()
+        }));
+    }
+
+    pub fn bar_with_options(&mut self, opts: &BarOptions<'_>) {
+        self.render(&Bar::new(opts.clone()));
+    }
+
+    pub fn progress(&mut self, value: f64, max: f64, label: Option<&str>) {
+        self.render(&Progress::new(
+            value,
+            ProgressOptions {
+                max,
+                label,
+                ..Default::default()
+            },
+        ));
+    }
+
+    pub fn progress_with_options(&mut self, value: f64, opts: &ProgressOptions<'_>) {
+        self.render(&Progress::new(value, opts.clone()));
+    }
+
+    pub fn table(&mut self, data: &TableData) {
+        self.render(&Table::new(data, TableStyleConfig::default()));
+    }
+
+    pub fn table_with_style(&mut self, data: &TableData, cfg: &TableStyleConfig) {
+        self.render(&Table::new(data, cfg.clone()));
+    }
+
+    pub fn json_dump<T: Serialize>(&mut self, payload: &T) -> io::Result<()> {
+        JsonDump::new(payload).try_render(self)
+    }
+}
+
+impl Reporter for ConsoleReporter {
+    fn theme(&self) -> &Theme {
+        &self.theme
+    }
+
+    fn is_rich(&self) -> bool {
+        self.use_rich
+    }
+
+    fn is_json(&self) -> bool {
+        self.json_mode
+    }
+
+    fn terminal_width(&self, level: usize) -> usize {
+        let columns = self.fixed_width.unwrap_or_else(|| {
+            terminal_size()
+                .map(|(Width(w), _)| w as usize)
+                .filter(|&w| w > 0)
+                .unwrap_or(80)
+        });
+        columns.saturating_sub(level * 2 + 4).max(10)
+    }
+
+    fn write_stdout(&mut self, text: &str) {
+        let _ = writeln!(self.stdout, "{text}");
+    }
+
+    fn write_stderr(&mut self, text: &str) {
+        let _ = writeln!(self.stderr, "{text}");
     }
 }

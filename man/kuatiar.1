@@ -1,0 +1,130 @@
+.\" SPDX-FileCopyrightText: 2026 Christian Tosta
+.\" SPDX-License-Identifier: CC-BY-4.0
+.TH KUATIAR 1 "December 2026" "kuatiar 0.9.89" "User Commands"
+.SH NAME
+kuatiar \- semantic CLI rendering helper and multi-language terminal UI abstractor
+.SH SYNOPSIS
+.B kuatiar
+[\fIOPTIONS\fR]
+\fICOMMAND\fR
+[\fIARGS\fR...]
+.br
+.B kuatiar
+[\fIOPTIONS\fR]
+.B \-\-pipe
+.SH DESCRIPTION
+.B kuatiar
+is a native semantic terminal rendering engine designed for POSIX Shell, Bash, GNU Make, CMake, and polyglot automation pipelines. It renders TrueColor layouts using KDE/Qt \fI.colors\fR and Konsole \fI.colorscheme\fR palettes, degrades cleanly to plain text in non-TTY or \fBNO_COLOR\fR environments, routes diagnostics across \fIstdout\fR and \fIstderr\fR, and emits versioned \fBkuatiar.v1\fR JSONL event streams.
+.SH GLOBAL OPTIONS
+.TP
+.BR \-T ", " \-\-theme " " \fITHEME\fR
+Temporary theme override by name or explicit file path (\fI.colors\fR or \fI.colorscheme\fR). Overrides \fBKUATIAR_THEME\fR.
+.TP
+.BR \-o ", " \-\-output " " \fIMODE\fR
+Select output mode: \fBauto\fR, \fBrich\fR, \fBplain\fR, or \fBjson\fR (default: \fBauto\fR). Overrides \fBKUATIAR_OUTPUT\fR.
+.TP
+.BR \-w ", " \-\-width " " \fICOLUMNS\fR
+Override detected terminal column width.
+.TP
+.B \-\-pipe
+Read newline-delimited JSON (\fBJSONL\fR) rendering events continuously from \fIstdin\fR (capped at 64 KiB per event).
+.TP
+.BR \-h ", " \-\-help
+Display command or subcommand usage help and exit.
+.TP
+.BR \-V ", " \-\-version
+Display version information and exit.
+.SH COMMANDS
+.TP
+.B theme list
+List available built-in, user, and system-wide \fI.colors\fR and \fI.colorscheme\fR palettes.
+.TP
+.BI "theme load " NAME
+Compile \fINAME\fR and persist it to \fI~/.config/kuatiar/themerc\fR.
+.TP
+\fBcolor\fR [\fB\-t\fR \fITOKEN\fR] [\fB\-b\fR] [\fB\-n\fR] [\fITEXT\fR...]
+Render text styled with a semantic theme token (\fBdefault\fR, \fBinfo\fR, \fBsuccess\fR, \fBwarning\fR, \fBerror\fR, \fBdebug\fR, \fBtitle_0\fR..\fBtitle_5\fR, \fBmuted\fR, etc.). Use \fB\-b\fR for bold and \fB\-n\fR to omit the trailing newline.
+.TP
+\fBtitle\fR [\fB\-l\fR \fILEVEL\fR] [\fB\-c\fR \fICOLOR\fR] [\fB\-\-no\-rule\-after\fR] [\fITEXT\fR...]
+Render a hierarchical section title at level \fB0\fR..\fB5\fR (\fB❱❱❱\fR down to \fB›\fR).
+.TP
+\fBstatus\fR [\fB\-t\fR \fIKIND\fR] [\fB\-l\fR \fILEVEL\fR] [\fIMESSAGE\fR...]
+Render a semantic status line. \fIKIND\fR may be \fBinfo\fR, \fBnotice\fR, \fBhint\fR, \fBsuccess\fR, \fBwarning\fR, \fBdebug\fR (routed to \fIstdout\fR), or \fBerror\fR and \fBcritical\fR (routed to \fIstderr\fR).
+.TP
+\fBitem\fR [\fB\-l\fR \fILEVEL\fR] [\fB\-n\fR] [\fB\-s\fR \fISYMBOL\fR] [\fIMESSAGE\fR...]
+Render a bulleted progression item. Use \fB\-n\fR for nested indentation or \fB\-s\fR for a custom glyph.
+.TP
+\fBline\fR [\fB\-l\fR \fILEVEL\fR] [\fB\-t\fR \fITYPE\fR] [\fB\-s\fR \fISTYLE\fR] [\fB\-c\fR \fICOLOR\fR]
+Render a horizontal separator rule (\fITYPE\fR: \fBsolid\fR, \fBdashed\fR, \fBdotted\fR, \fBunder\fR; \fISTYLE\fR: \fBstrong\fR, \fBthin\fR).
+.TP
+\fBtable\fR [\fB\-\-title\fR \fITITLE\fR] [\fB\-H\fR \fIHEADERS\fR] [\fB\-\-no\-borders\fR] [\fB\-\-key\-color\fR \fITOKEN\fR] [\fB\-r\fR \fIROW\fR]...
+Render an auto-aligned multi-column table. Columns in \fIROW\fR are delimited by \fB|\fR (escape literal pipes as \fB\e|\fR), \fB,\fR, or \fB=\fR/\fB:\fR.
+.TP
+\fBcode\fR [\fB\-\-lang\fR \fILANG\fR] [\fB\-n\fR] [\fB\-l\fR \fILEVEL\fR] [\fB\-w\fR \fIWIDTH\fR] [\fICODE\fR...]
+Render a syntax-labeled fenced code container with optional line numbers (\fB\-n\fR).
+.TP
+\fBquote\fR [\fB\-l\fR \fILEVEL\fR] [\fITEXT\fR...]
+Render an indented blockquote with a continuous left accent bar.
+.TP
+\fBalert\fR [\fB\-t\fR \fIKIND\fR] [\fB\-c\fR] [\fITEXT\fR...]
+Render a GitHub-Flavored Markdown semantic callout (\fBnote\fR, \fBtip\fR, \fBimportant\fR, \fBwarning\fR, \fBcaution\fR). Use \fB\-c\fR (\fB\-\-compact\fR) for single-line layout.
+.TP
+\fBlabel\fR [\fB\-t\fR \fITOKEN\fR] [\fITEXT\fR...]
+Render a contrasting pill label with automatic WCAG 2.1 foreground contrast.
+.TP
+\fBbadge\fR [\fB\-i\fR \fIICON\fR] [\fB\-t\fR \fITOKEN\fR] [\fITEXT\fR...]
+Render an icon-prefixed contrasting badge pill.
+.TP
+\fBbar\fR [\fB\-d\fR \fIDIR\fR] [\fB\-s\fR \fISTYLE\fR] [\fB\-n\fR \fILENGTH\fR] [\fB\-r\fR \fIRATIO\fR] [\fB\-t\fR \fITOKEN\fR] [\fB\-l\fR \fILEVEL\fR]
+Render a horizontal or vertical bar primitive (\fISTYLE\fR: \fBstrong\fR, \fBthin\fR, \fBfractional\fR).
+.TP
+\fBprogress\fR [\fB\-m\fR \fIMAX\fR] [\fB\-L\fR \fILABEL\fR] [\fB\-p\fR \fIPLACE\fR] [\fB\-e\fR] [\fB\-w\fR \fIWIDTH\fR] [\fB\-t\fR \fITOKEN\fR] [\fB\-\-soft\fR \fIPCT\fR] [\fB\-\-hard\fR \fIPCT\fR] \fIVALUE\fR
+Render a percentage progress gauge (\fIPLACE\fR: \fBside\fR, \fBinside\fR, \fBhidden\fR). Use \fB\-e\fR (\fB\-\-embedded\fR) to omit leading indentation for inline or table cell embedding.
+.TP
+\fBflux\fR [\fB\-L\fR \fILABEL\fR] [\fISTEPS\fR...]
+Render a horizontal workflow diagram of contrasting step pills.
+.TP
+.BI "json " PAYLOAD
+Pretty-print syntax-highlighted JSON or emit a \fBkuatiar.v1\fR JSONL envelope in \fBjson\fR mode.
+.SH ENVIRONMENT
+.TP
+.B KUATIAR_THEME
+Default theme name or path when \fB\-\-theme\fR is omitted.
+.TP
+.B KUATIAR_OUTPUT
+Default output mode (\fBauto\fR, \fBrich\fR, \fBplain\fR, \fBjson\fR).
+.TP
+.B NO_COLOR
+When set, disables ANSI escape sequences in \fBauto\fR mode.
+.TP
+.B XDG_DATA_DIRS
+Colon-separated search paths for system \fIcolor-schemes\fR and \fIkonsole\fR themes.
+.SH FILES
+.TP
+.I ~/.config/kuatiar/themerc
+Compiled active theme cache written by \fBkuatiar theme load\fR.
+.TP
+.I ~/.config/kuatiar/themes/
+User-defined \fI.colors\fR and \fI.colorscheme\fR palettes.
+.TP
+.I /usr/share/kuatiar/shell/kuatiar.sh
+POSIX \fIsh\fR and Bash helper library.
+.TP
+.I /usr/include/kuatiar/make/kuatiar.mk
+GNU Make semantic helper macros (with \fIfallback.mk\fR).
+.TP
+.I /usr/share/cmake/Kuatiar/Kuatiar.cmake
+CMake package helper module.
+.SH EXIT STATUS
+.TP
+.B 0
+Command succeeded.
+.TP
+.B 1
+Runtime, theme resolution, or JSON parsing error.
+.TP
+.B 2
+Invalid CLI arguments or missing subcommand.
+.SH SEE ALSO
+.BR tput (1),
+.BR dircolors (1)
