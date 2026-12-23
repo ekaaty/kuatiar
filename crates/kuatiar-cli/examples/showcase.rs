@@ -7,11 +7,11 @@
 use std::env;
 use std::process;
 
-use kuatiar::symbols::{
+use kuatiar_cli::symbols::{
     ALERT_CAUTION_ICON, BLOCK_LEFT_BAR, FLUX_ARROW, LINE_CHAR_SOLID_STRONG, LINE_CHAR_SOLID_THIN,
 };
-use kuatiar::wrap_visible;
-use kuatiar::{
+use kuatiar_cli::wrap_visible;
+use kuatiar_cli::{
     CellStyle, CodeBox, CodeBoxOptions, ConsoleReporter, Line, LineSource, LineStyle, ListItem,
     ListMarker, Pill, Span, SpanRole, Surface, SurfaceSource, SurfaceStyle, TableData, TableRow,
     TableStyleConfig, TextAlign, Theme, Widget,

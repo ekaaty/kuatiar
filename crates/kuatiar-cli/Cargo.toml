@@ -1,0 +1,23 @@
+[package]
+name = "kuatiar-cli"
+description = "Terminal rendering engine, ANSI widgets and console theme loader for Kuatiar"
+keywords = ["cli", "terminal", "ansi", "tui", "theme"]
+categories = ["command-line-interface", "rendering"]
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+[dependencies]
+dirs = "6.0"
+kuatiar-protocols = { path = "../kuatiar-protocols" }
+owo-colors = "4.2"
+regex = "1.11"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+terminal_size = "0.4"
+thiserror = "2.0"
+
+[dev-dependencies]
+tempfile = "3.17"

@@ -5,7 +5,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use clap::{Parser, Subcommand};
-use kuatiar::{ConsoleReporter, OutputMode, Theme};
+use kuatiar_cli::{ConsoleReporter, OutputMode, Theme};
 
 const KUATIAR_VERSION: &str = match option_env!("KUATIAR_VERSION") {
     Some(v) => v,
@@ -220,7 +220,7 @@ pub enum ThemeAction {
 pub fn build_reporter(cli: &Cli) -> ConsoleReporter {
     let theme = match &cli.theme {
         Some(spec) if !spec.trim().is_empty() => {
-            kuatiar::colorscheme::resolve_scheme(spec).unwrap_or_else(|_| Theme::default_theme())
+            kuatiar_cli::colorscheme::resolve_scheme(spec).unwrap_or_else(|_| Theme::default_theme())
         }
         _ => Theme::default_theme(),
     };

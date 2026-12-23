@@ -6,7 +6,7 @@
 
 use std::io::{self, BufRead, Read};
 
-use kuatiar::{ConsoleReporter, TableData, TableRow, TableStyleConfig, TitleOptions};
+use kuatiar_cli::{ConsoleReporter, TableData, TableRow, TableStyleConfig, TitleOptions};
 use serde::Deserialize;
 
 const MAX_PIPE_EVENT_BYTES: u64 = 65_536;
@@ -114,11 +114,11 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
             ),
             "flux" => reporter.flux_diagram(&ev.steps, &ev.label),
             "table" => {
-                let headers = ev.headers.iter().map(|h| kuatiar::strip_ansi(h)).collect();
+                let headers = ev.headers.iter().map(|h| kuatiar_cli::strip_ansi(h)).collect();
                 let rows = ev
                     .rows
                     .into_iter()
-                    .map(|r| TableRow::from_cols(r.iter().map(|c| kuatiar::strip_ansi(c))))
+                    .map(|r| TableRow::from_cols(r.iter().map(|c| kuatiar_cli::strip_ansi(c))))
                     .collect();
                 reporter.table_with_style(
                     &TableData {

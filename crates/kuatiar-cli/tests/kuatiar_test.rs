@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
-use kuatiar::{
+use kuatiar_cli::{
     contrast_foreground, rgb_to_hex, strip_ansi, visible_width, wrap_visible, Alert, AlertKind,
     BarDirection, BarOptions, BarStyle, Cell, CellStyle, ConsoleReporter, Line, LineSource,
     LineStyle, List, ListKind, OutputMode, PercentPlacement, Progress, ProgressOptions, Rule, Span,
@@ -92,7 +92,7 @@ fn test_theme_defaults_tint_and_security() {
     assert_eq!(contrast_foreground("#000000"), "#ffffff");
     assert_eq!(rgb_to_hex("10, 200, 30").as_deref(), Some("#0ac81e"));
 
-    let err = kuatiar::colorscheme::resolve_scheme("../secret").unwrap_err();
+    let err = kuatiar_cli::colorscheme::resolve_scheme("../secret").unwrap_err();
     assert!(matches!(err, ThemeError::InvalidName(_)));
 
     let dir = tempdir().expect("temp dir");

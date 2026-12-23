@@ -6,7 +6,7 @@
 
 use std::process;
 
-use kuatiar::{
+use kuatiar_cli::{
     Alert, AlertKind, Bar, BarDirection, BarOptions, BarStyle, Blockquote, CodeBox, CodeBoxOptions,
     ConsoleReporter, PercentPlacement, Pill, Progress, ProgressOptions, TableData, TableRow,
     TableStyleConfig, Theme, TitleOptions,
@@ -197,7 +197,7 @@ fn handle_theme(reporter: &mut ConsoleReporter, action: ThemeAction) {
         ThemeAction::List => {
             let active = Theme::default_theme().name;
             reporter.title("Available Color Themes", 0);
-            for (name, _src) in kuatiar::colorscheme::list_schemes() {
+            for (name, _src) in kuatiar_cli::colorscheme::list_schemes() {
                 if name.eq_ignore_ascii_case(&active) {
                     reporter.item(&format!("{name} (active)"), 1, false, Some("✔"));
                 } else {
@@ -205,7 +205,7 @@ fn handle_theme(reporter: &mut ConsoleReporter, action: ThemeAction) {
                 }
             }
         }
-        ThemeAction::Load { name } => match kuatiar::colorscheme::resolve_scheme(&name) {
+        ThemeAction::Load { name } => match kuatiar_cli::colorscheme::resolve_scheme(&name) {
             Ok(loaded) => match loaded.save_to_themerc() {
                 Ok(dest) => {
                     *reporter = std::mem::take(reporter).with_theme(loaded.clone());
