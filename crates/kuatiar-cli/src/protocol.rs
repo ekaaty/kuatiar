@@ -1,5 +1,5 @@
 //! @file protocol.rs
-//! @brief JSONL semantic event emitter, `kuatiar.outputs.v1` consumer, and output mode resolver.
+//! @brief JSONL `kuatiar.outputs.v1` emitter, consumer, and output mode resolver.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -10,14 +10,14 @@ pub use kuatiar_protocols::outputs::v1::{
     ColAlign, ColumnSpec, FlowNode, ListEntry, OutputDTO, OutputEnvelope, PropertyEntry,
     StatusKind, TextRole,
 };
-pub use kuatiar_protocols::{OUTPUT_SCHEMA, PROTOCOL_VERSION};
 use kuatiar_protocols::SemanticToken;
-use serde_json::Value;
+pub use kuatiar_protocols::{OUTPUT_SCHEMA, PROTOCOL_VERSION};
 
 use crate::primitives::{Line, LineSource, LineStyle, Span, SpanRole, TextAlign};
 use crate::reporter::{ConsoleReporter, Reporter, Widget};
-use crate::style::{strip_ansi, visible_width};
+use crate::style::strip_ansi;
 use crate::symbols::FLUX_ARROW;
+use crate::theme::Theme;
 use crate::widgets::{
     Alert, AlertKind, Blockquote, CodeBox, CodeBoxOptions, JsonDump, ListItem, ListMarker, Pill,
     Progress, ProgressOptions, Rule, TableData, TableRow, TableStyleConfig, TitleOptions,
@@ -49,10 +49,6 @@ impl OutputMode {
 }
 
 impl ConsoleReporter {
-    pub fn emit_event(&mut self, event: &str, payload: Value) {
-        Reporter::emit_event(self, event, payload);
-    }
-
     pub fn emit_envelope(&mut self, envelope: &OutputEnvelope) {
         Reporter::emit_envelope(self, envelope);
     }
@@ -62,10 +58,6 @@ impl ConsoleReporter {
     }
 
     /// Renders a `kuatiar.outputs.v1` `OutputEnvelope` onto this reporter.
-    ///
-    /// When the reporter is itself configured in JSON mode, the envelope is
-    /// forwarded verbatim on stdout. Otherwise, its payload is rendered using
-    /// the corresponding terminal primitive or widget.
     pub fn render_envelope(&mut self, envelope: &OutputEnvelope) {
         if self.is_json() {
             self.emit_envelope(envelope);
@@ -138,10 +130,7 @@ impl ConsoleReporter {
             OutputDTO::RawData { payload } => {
                 let _ = JsonDump::new(payload).try_render(self);
             }
-            OutputDTO::State { .. } => {
-                // Reactive session metadata is consumed by stateful frontends (e.g., QML)
-                // and produces no visual terminal output.
-            }
+            OutputDTO::State { .. } => {}
         }
     }
 
@@ -226,13 +215,7 @@ impl ConsoleReporter {
         .render(self);
     }
 
-    fn render_status_parts(
-        &mut self,
-        kind: StatusKind,
-        message: &str,
-        level: usize,
-        stderr: bool,
-    ) {
+    fn render_status_parts(&mut self, kind: StatusKind, message: &str, level: usize, stderr: bool) {
         let mut item = ListItem::new(message, level, ListMarker::Status(status_kind_name(kind)));
         item.to_stderr = stderr;
         self.render(&item);
@@ -267,27 +250,26 @@ impl ConsoleReporter {
     ) {
         Progress::new(
             value.unwrap_or(0.0),
-                      ProgressOptions {
-                          max,
-                          label,
-                          color_token: token.as_str(),
-                      ..Default::default()
-                      },
+            ProgressOptions {
+                max,
+                label,
+                color_token: token.as_str(),
+                ..Default::default()
+            },
         )
         .render(self);
     }
 
     fn render_property_list_parts(&mut self, entries: &[PropertyEntry], level: usize) {
         for entry in entries {
-            let mut key_span = Span::from_token(format!("{}: ", entry.key), SemanticToken::Warning);
-            key_span.style.cell.bold = true;
+            let key_span = Span::bold_token(format!("{}: ", entry.key), SemanticToken::Warning);
             let val_span = match entry.token {
                 Some(tok) => Span::from_token(&entry.value, tok),
                 None => Span::new(&entry.value, SpanRole::Plain),
             };
             let line = Line::new(
                 LineSource::Spans(&[key_span, val_span], self.theme()),
-                                 LineStyle::new(level, TextAlign::Left, None, Default::default()),
+                LineStyle::new(level, TextAlign::Left, None, Default::default()),
             )
             .render(self.theme(), self.is_rich());
             self.write_stdout(&line);
@@ -319,47 +301,23 @@ impl ConsoleReporter {
     }
 
     fn render_table_parts(&mut self, title: &str, headers: &[ColumnSpec], rows: &[Vec<String>]) {
-        let col_widths: Vec<usize> = headers
-        .iter()
-        .enumerate()
-        .map(|(i, spec)| {
-            let hdr_w = visible_width(&strip_ansi(&spec.label));
-            rows.iter()
-            .filter_map(|r| r.get(i))
-            .map(|c| visible_width(&strip_ansi(c)))
-            .fold(hdr_w, usize::max)
-        })
-        .collect();
-
-        let rendered_headers: Vec<String> = headers
-        .iter()
-        .enumerate()
-        .map(|(i, spec)| align_cell(&strip_ansi(&spec.label), col_widths[i], spec.align))
-        .collect();
-
+        let rendered_headers: Vec<String> = headers.iter().map(|s| strip_ansi(&s.label)).collect();
+        let alignments: Vec<ColAlign> = headers.iter().map(|s| s.align).collect();
         let rendered_rows: Vec<TableRow> = rows
-        .iter()
-        .map(|r| {
-            let cols = r.iter().enumerate().map(|(i, cell)| {
-                let clean = strip_ansi(cell);
-                match headers.get(i) {
-                    Some(spec) if spec.align != ColAlign::Left => {
-                        align_cell(&clean, col_widths.get(i).copied().unwrap_or(0), spec.align)
-                    }
-                    _ => clean,
-                }
-            });
-            TableRow::from_cols(cols)
-        })
-        .collect();
+            .iter()
+            .map(|r| TableRow::from_cols(r.iter().map(|c| strip_ansi(c))))
+            .collect();
 
         self.table_with_style(
             &TableData {
                 title: title.to_string(),
-                              headers: rendered_headers,
-                              rows: rendered_rows,
+                headers: rendered_headers,
+                rows: rendered_rows,
             },
-            &TableStyleConfig::default(),
+            &TableStyleConfig {
+                alignments,
+                ..Default::default()
+            },
         );
     }
 
@@ -369,11 +327,12 @@ impl ConsoleReporter {
         }
         let is_rich = self.is_rich();
         let pills: Vec<String> = nodes
-        .iter()
-        .map(|node| {
-            Pill::new(&node.label, None, node.token.as_str()).format_inline(self.theme(), is_rich)
-        })
-        .collect();
+            .iter()
+            .map(|node| {
+                Pill::new(&node.label, None, node.token.as_str())
+                    .format_inline(self.theme(), is_rich)
+            })
+            .collect();
 
         let arrow = format!(" {} ", self.color(FLUX_ARROW, "success"));
         if let Some(lbl) = label.map(str::trim).filter(|s| !s.is_empty()) {
@@ -398,27 +357,10 @@ const fn status_kind_name(kind: StatusKind) -> &'static str {
     }
 }
 
-fn align_cell(text: &str, width: usize, align: ColAlign) -> String {
-    let w = visible_width(text);
-    if w >= width {
-        return text.to_string();
-    }
-    let pad = width - w;
-    match align {
-        ColAlign::Left => text.to_string(),
-        ColAlign::Right => format!("{}{text}", " ".repeat(pad)),
-        ColAlign::Center => {
-            let left = pad / 2;
-            let right = pad - left;
-            format!("{}{text}{}", " ".repeat(left), " ".repeat(right))
-        }
-    }
-}
-
 struct StderrForwarder<'a>(&'a mut ConsoleReporter);
 
 impl Reporter for StderrForwarder<'_> {
-    fn theme(&self) -> &crate::theme::Theme {
+    fn theme(&self) -> &Theme {
         self.0.theme()
     }
 

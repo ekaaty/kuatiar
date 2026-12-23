@@ -295,6 +295,12 @@ impl Theme {
         Ok(dest)
     }
 
+    /// Parses a raw token string into a closed `SemanticToken`, returning `fallback` if unrecognized.
+    #[must_use]
+    pub fn parse_semantic_token(raw: &str, fallback: SemanticToken) -> SemanticToken {
+        SemanticToken::from_name(raw).unwrap_or(fallback)
+    }
+
     #[must_use]
     pub fn default_theme() -> Self {
         if let Some(rc) = Self::themerc_path() {

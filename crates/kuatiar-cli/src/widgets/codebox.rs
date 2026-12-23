@@ -40,8 +40,8 @@ impl Widget for CodeBox<'_> {
         if reporter.is_json() {
             reporter.emit_output(
                 CodeDTO::new(self.code, opts.language.map(ToString::to_string))
-                .with_level(opts.level)
-                .with_line_numbers(opts.line_numbers),
+                    .with_level(opts.level)
+                    .with_line_numbers(opts.line_numbers),
             );
             return;
         }
@@ -85,7 +85,7 @@ impl Widget for CodeBox<'_> {
             let left_fill = " ".repeat(inner_w.saturating_sub(tag_w));
             let mut cells = Line::new(
                 LineSource::Text(&left_fill, CellStyle::default()),
-                                      LineStyle::default(),
+                LineStyle::default(),
             )
             .cells;
             cells.extend(
@@ -97,7 +97,7 @@ impl Widget for CodeBox<'_> {
         for (idx, code_line) in raw_lines.iter().enumerate() {
             if opts.line_numbers {
                 let gutter_str =
-                format!("{:>width$} {BLOCK_GUTTER_SEP} ", idx + 1, width = num_width);
+                    format!("{:>width$} {BLOCK_GUTTER_SEP} ", idx + 1, width = num_width);
                 let gutter_w = gutter_str.chars().count();
                 let code_w = code_area_w.saturating_sub(gutter_w).max(1);
                 let blank_gutter = " ".repeat(gutter_w);
@@ -113,14 +113,14 @@ impl Widget for CodeBox<'_> {
                     ];
                     lines.push(Line::new(
                         LineSource::Spans(&spans, theme),
-                                         LineStyle::default(),
+                        LineStyle::default(),
                     ));
                 }
             } else {
                 for segment in wrap_visible(code_line, code_area_w) {
                     lines.push(Line::new(
                         LineSource::Text(&segment, CellStyle::default()),
-                                         LineStyle::default(),
+                        LineStyle::default(),
                     ));
                 }
             }

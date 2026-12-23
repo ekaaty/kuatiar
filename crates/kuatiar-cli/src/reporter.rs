@@ -8,11 +8,10 @@ use std::env;
 use std::io::{self, IsTerminal, Write};
 
 use serde::Serialize;
-use serde_json::{json, Value};
 use terminal_size::{terminal_size, Width};
 
 use crate::primitives::{CellStyle, Line, LineSource, LineStyle};
-use crate::protocol::{OutputMode, PROTOCOL_VERSION};
+use crate::protocol::OutputMode;
 use crate::theme::Theme;
 use crate::widgets::{
     Alert, AlertKind, Bar, BarOptions, BarStyle, Blockquote, CodeBox, CodeBoxOptions, Flux,
@@ -36,20 +35,6 @@ pub trait Reporter {
 
     fn render<W: Widget + ?Sized>(&mut self, widget: &W) {
         widget.render(self);
-    }
-
-    fn emit_event(&mut self, event: &str, payload: Value) {
-        let mut obj = serde_json::Map::new();
-        obj.insert("version".to_string(), json!(PROTOCOL_VERSION));
-        obj.insert("event".to_string(), json!(event));
-        if let Value::Object(fields) = payload {
-            for (k, v) in fields {
-                obj.insert(k, v);
-            }
-        }
-        if let Ok(serialized) = serde_json::to_string(&Value::Object(obj)) {
-            self.write_stdout(&serialized);
-        }
     }
 
     fn color(&self, text: &str, token: &str) -> String {

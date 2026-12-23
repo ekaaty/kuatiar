@@ -101,6 +101,14 @@ impl Span {
         }
     }
 
+    /// Creates a bold inline `Span` styled with a closed `SemanticToken`.
+    #[must_use]
+    pub fn bold_token(text: impl Into<String>, token: SemanticToken) -> Self {
+        let mut span = Self::from_token(text, token);
+        span.style.cell.bold = true;
+        span
+    }
+
     pub fn change(&mut self, role: SpanRole) {
         self.style = SpanStyle::new(role);
     }

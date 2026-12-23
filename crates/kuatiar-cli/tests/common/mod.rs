@@ -37,9 +37,9 @@ pub fn plain_reporter(width: usize) -> (ConsoleReporter, SharedBuffer, SharedBuf
     let out = SharedBuffer::default();
     let err = SharedBuffer::default();
     let ui = ConsoleReporter::new()
-    .with_writers(out.clone(), err.clone())
-    .with_rich(false)
-    .with_width(width);
+        .with_writers(out.clone(), err.clone())
+        .with_rich(false)
+        .with_width(width);
     (ui, out, err)
 }
 
@@ -47,9 +47,9 @@ pub fn rich_reporter(width: usize) -> (ConsoleReporter, SharedBuffer, SharedBuff
     let out = SharedBuffer::default();
     let err = SharedBuffer::default();
     let ui = ConsoleReporter::new()
-    .with_writers(out.clone(), err.clone())
-    .with_rich(true)
-    .with_width(width);
+        .with_writers(out.clone(), err.clone())
+        .with_rich(true)
+        .with_width(width);
     (ui, out, err)
 }
 
@@ -57,8 +57,8 @@ pub fn json_reporter(width: usize) -> (ConsoleReporter, SharedBuffer, SharedBuff
     let out = SharedBuffer::default();
     let err = SharedBuffer::default();
     let ui = ConsoleReporter::new()
-    .with_writers(out.clone(), err.clone())
-    .with_json(true)
-    .with_width(width);
+        .with_writers(out.clone(), err.clone())
+        .with_json(true)
+        .with_width(width);
     (ui, out, err)
 }

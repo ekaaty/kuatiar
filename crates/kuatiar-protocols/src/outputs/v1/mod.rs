@@ -137,9 +137,7 @@ pub enum OutputDTO {
         edges: Vec<FlowEdge>,
     },
     #[serde(alias = "json")]
-    RawData {
-        payload: Value,
-    },
+    RawData { payload: Value },
     State {
         #[serde(default)]
         scope: StateScope,
@@ -170,16 +168,88 @@ macro_rules! impl_output_conv {
     };
 }
 
-impl_output_conv!(TextDTO, Text { text, role, level, token, uppercase });
-impl_output_conv!(QuoteDTO, Quote { text, citation, level });
-impl_output_conv!(CodeDTO, Code { code, language, line_numbers, level });
+impl_output_conv!(
+    TextDTO,
+    Text {
+        text,
+        role,
+        level,
+        token,
+        uppercase
+    }
+);
+impl_output_conv!(
+    QuoteDTO,
+    Quote {
+        text,
+        citation,
+        level
+    }
+);
+impl_output_conv!(
+    CodeDTO,
+    Code {
+        code,
+        language,
+        line_numbers,
+        level
+    }
+);
 impl_output_conv!(BadgeDTO, Badge { text, icon, token });
-impl_output_conv!(StatusDTO, Status { kind, message, level, stderr });
-impl_output_conv!(AlertDTO, Alert { kind, title, text, compact, stderr });
-impl_output_conv!(ProgressDTO, Progress { value, max, percent, label, token });
+impl_output_conv!(
+    StatusDTO,
+    Status {
+        kind,
+        message,
+        level,
+        stderr
+    }
+);
+impl_output_conv!(
+    AlertDTO,
+    Alert {
+        kind,
+        title,
+        text,
+        compact,
+        stderr
+    }
+);
+impl_output_conv!(
+    ProgressDTO,
+    Progress {
+        value,
+        max,
+        percent,
+        label,
+        token
+    }
+);
 impl_output_conv!(PropertyListDTO, PropertyList { entries, level });
-impl_output_conv!(ListDTO, List { ordered, items, level, symbol });
-impl_output_conv!(TableDTO, Table { title, headers, rows });
-impl_output_conv!(FlowDTO, Flow { label, nodes, edges });
+impl_output_conv!(
+    ListDTO,
+    List {
+        ordered,
+        items,
+        level,
+        symbol
+    }
+);
+impl_output_conv!(
+    TableDTO,
+    Table {
+        title,
+        headers,
+        rows
+    }
+);
+impl_output_conv!(
+    FlowDTO,
+    Flow {
+        label,
+        nodes,
+        edges
+    }
+);
 impl_output_conv!(RawDataDTO, RawData { payload });
 impl_output_conv!(StateDTO, State { scope, merge, vars });

@@ -114,13 +114,15 @@ impl Widget for Bar<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
             let ratio = self.options.fill_ratio.clamp(0.0, 1.0);
-            let tok = kuatiar_protocols::SemanticToken::from_name(self.options.color_token)
-            .unwrap_or(kuatiar_protocols::SemanticToken::Highlight);
+            let tok = crate::theme::Theme::parse_semantic_token(
+                self.options.color_token,
+                kuatiar_protocols::SemanticToken::Highlight,
+            );
             reporter.emit_output(kuatiar_protocols::outputs::v1::ProgressDTO::new(
                 Some(ratio * 100.0),
-                                                                                  100.0,
-                                                                                  None,
-                                                                                  tok,
+                100.0,
+                None,
+                tok,
             ));
             return;
         }

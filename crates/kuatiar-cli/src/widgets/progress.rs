@@ -75,13 +75,12 @@ impl Widget for Progress<'_> {
         let active_token = resolve_progress_token(f64::from(pct), opts);
 
         if reporter.is_json() {
-            let sem_token =
-            SemanticToken::from_name(active_token).unwrap_or(SemanticToken::Highlight);
+            let sem_token = Theme::parse_semantic_token(active_token, SemanticToken::Highlight);
             reporter.emit_output(ProgressDTO::new(
                 Some(self.value),
-                                                  safe_max,
-                                                  opts.label.map(ToString::to_string),
-                                                  sem_token,
+                safe_max,
+                opts.label.map(ToString::to_string),
+                sem_token,
             ));
             return;
         }
@@ -89,11 +88,11 @@ impl Widget for Progress<'_> {
         let bar_str = match opts.percent_placement {
             PercentPlacement::Inside => render_inside_percent_bar(
                 reporter.theme(),
-                                                                  reporter.is_rich(),
-                                                                  opts.width,
-                                                                  ratio,
-                                                                  pct,
-                                                                  active_token,
+                reporter.is_rich(),
+                opts.width,
+                ratio,
+                pct,
+                active_token,
             ),
             PercentPlacement::Side | PercentPlacement::Hidden => Bar::new(BarOptions {
                 direction: BarDirection::Horizontal,
@@ -114,11 +113,11 @@ impl Widget for Progress<'_> {
         };
 
         let label_prefix = opts
-        .label
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("{s} "))
-        .unwrap_or_default();
+            .label
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("{s} "))
+            .unwrap_or_default();
 
         let composed = format!("{label_prefix}[{bar_str}]{pct_suffix}");
         if opts.embedded {
@@ -144,10 +143,10 @@ fn render_inside_percent_bar(
         length: len,
         fill_ratio: ratio,
         fill_glyph: Some("█"),
-                                track_glyph: Some("─"),
-                                color_token: active_token,
-                                track_token: "border",
-                                level: 0,
+        track_glyph: Some("─"),
+        color_token: active_token,
+        track_token: "border",
+        level: 0,
     })
     .build_horizontal_line();
 

@@ -17,9 +17,15 @@ fn flattened_tags_sit_at_top_level_of_envelopes() {
     let out_val: Value = serde_json::to_value(&out_env).expect("to_value OutputEnvelope");
     let out_obj = out_val.as_object().expect("must be JSON object");
 
-    assert_eq!(out_obj.get("schema").and_then(Value::as_str), Some("kuatiar.outputs.v1"));
+    assert_eq!(
+        out_obj.get("schema").and_then(Value::as_str),
+        Some("kuatiar.outputs.v1")
+    );
     assert_eq!(out_obj.get("id").and_then(Value::as_str), Some("b1"));
-    assert_eq!(out_obj.get("correlation_id").and_then(Value::as_str), Some("c1"));
+    assert_eq!(
+        out_obj.get("correlation_id").and_then(Value::as_str),
+        Some("c1")
+    );
     assert_eq!(out_obj.get("event").and_then(Value::as_str), Some("badge"));
     assert!(!out_obj.contains_key("payload"));
 
@@ -27,9 +33,15 @@ fn flattened_tags_sit_at_top_level_of_envelopes() {
     let act_val: Value = serde_json::to_value(&act_env).expect("to_value ActionEnvelope");
     let act_obj = act_val.as_object().expect("must be JSON object");
 
-    assert_eq!(act_obj.get("schema").and_then(Value::as_str), Some("kuatiar.actions.v1"));
+    assert_eq!(
+        act_obj.get("schema").and_then(Value::as_str),
+        Some("kuatiar.actions.v1")
+    );
     assert_eq!(act_obj.get("id").and_then(Value::as_str), Some("a1"));
-    assert_eq!(act_obj.get("action").and_then(Value::as_str), Some("command"));
+    assert_eq!(
+        act_obj.get("action").and_then(Value::as_str),
+        Some("command")
+    );
     assert!(!act_obj.contains_key("payload"));
 }
 
@@ -41,6 +53,7 @@ fn malformed_and_unknown_variants_fail_cleanly() {
     let missing_action_id = r#"{"schema":"kuatiar.actions.v1","action":"command","name":"ping"}"#;
     assert!(serde_json::from_str::<ActionEnvelope>(missing_action_id).is_err());
 
-    let invalid_token = r##"{"schema":"kuatiar.outputs.v1","event":"badge","text":"X","token":"#ff00ff"}"##;
+    let invalid_token =
+        r##"{"schema":"kuatiar.outputs.v1","event":"badge","text":"X","token":"#ff00ff"}"##;
     assert!(serde_json::from_str::<OutputEnvelope>(invalid_token).is_err());
 }

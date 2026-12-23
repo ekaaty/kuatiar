@@ -43,6 +43,6 @@ impl Widget for Blockquote<'_> {
             ..Default::default()
         };
         Surface::new(SurfaceSource::WrappedText(self.text, fallback_width), style)
-        .render_to(reporter, fallback_width);
+            .render_to(reporter, fallback_width);
     }
 }

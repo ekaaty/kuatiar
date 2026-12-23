@@ -25,12 +25,7 @@ pub struct ProgressDTO {
 
 impl ProgressDTO {
     #[must_use]
-    pub fn new(
-        value: Option<f64>,
-        max: f64,
-        label: Option<String>,
-        token: SemanticToken,
-    ) -> Self {
+    pub fn new(value: Option<f64>, max: f64, label: Option<String>, token: SemanticToken) -> Self {
         let safe_max = if max.is_finite() && max > 0.0 {
             max
         } else {

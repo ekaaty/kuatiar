@@ -32,11 +32,7 @@ pub struct TableDTO {
 
 impl TableDTO {
     #[must_use]
-    pub fn new(
-        title: impl Into<String>,
-        headers: Vec<ColumnSpec>,
-        rows: Vec<Vec<String>>,
-    ) -> Self {
+    pub fn new(title: impl Into<String>, headers: Vec<ColumnSpec>, rows: Vec<Vec<String>>) -> Self {
         Self {
             title: title.into(),
             headers,

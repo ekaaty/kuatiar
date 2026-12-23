@@ -70,8 +70,8 @@ impl Widget for Title<'_> {
                 TextRole::Title
             };
             let mut dto = TextDTO::new(self.text, role)
-            .with_level(self.level)
-            .with_uppercase(self.options.uppercase);
+                .with_level(self.level)
+                .with_uppercase(self.options.uppercase);
             if let Some(tok) = SemanticToken::from_name(resolved_color) {
                 dto = dto.with_token(tok);
             }
@@ -97,8 +97,8 @@ impl Widget for Title<'_> {
         };
         let header = reporter.format_message(
             &format!("{indicator} {heading_text}"),
-                                             display_level,
-                                             resolved_color,
+            display_level,
+            resolved_color,
         );
         reporter.write_stdout(&format!("\n {header}"));
 

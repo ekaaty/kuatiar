@@ -53,6 +53,27 @@ impl SurfaceStyle {
             .saturating_sub(bar_w + self.pad_left + self.pad_right)
             .max(1)
     }
+
+    /// Builds a tinted left-accent callout surface style from a closed `SemanticToken`.
+    #[must_use]
+    pub fn callout(token: kuatiar_protocols::SemanticToken, alpha: f32, indent: usize) -> Self {
+        let tok_name = token.as_str().to_string();
+        Self {
+            pad_left: 2,
+            pad_right: 2,
+            pad_top: 1,
+            pad_bottom: 1,
+            bg_token: Some(tok_name.clone()),
+            tint_alpha: Some(alpha),
+            left_bar_char: Some(crate::symbols::BLOCK_LEFT_BAR.to_string()),
+            left_bar_token: Some(tok_name),
+            line: LineStyle {
+                indent,
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
 }
 
 pub enum SurfaceSource<'a> {

@@ -4,8 +4,8 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-pub use kuatiar_protocols::outputs::v1::AlertKind;
 use kuatiar_protocols::outputs::v1::AlertDTO;
+pub use kuatiar_protocols::outputs::v1::AlertKind;
 
 use crate::primitives::{
     CellStyle, Line, LineSource, LineStyle, Span, SpanRole, Surface, SurfaceSource, SurfaceStyle,
@@ -14,7 +14,6 @@ use crate::reporter::{Reporter, Widget};
 use crate::style::wrap_visible;
 use crate::symbols::{
     ALERT_CAUTION_ICON, ALERT_IMPORTANT_ICON, ALERT_NOTE_ICON, ALERT_TIP_ICON, ALERT_WARNING_ICON,
-    BLOCK_LEFT_BAR,
 };
 
 const fn alert_icon(kind: AlertKind) -> &'static str {
@@ -54,30 +53,14 @@ impl Widget for Alert<'_> {
 
         let sem_token = self.kind.token();
         let fallback_width = reporter.terminal_width(1);
-        let style = SurfaceStyle {
-            pad_left: 2,
-            pad_right: 2,
-            pad_top: 1,
-            pad_bottom: 1,
-            bg_token: Some(sem_token.as_str().to_string()),
-            tint_alpha: Some(0.16),
-            left_bar_char: Some(BLOCK_LEFT_BAR.to_string()),
-            left_bar_token: Some(sem_token.as_str().to_string()),
-            line: LineStyle {
-                indent: 1,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
+        let style = SurfaceStyle::callout(sem_token, 0.16, 1);
 
         let header_label = if reporter.is_rich() {
             format!("{} {}", alert_icon(self.kind), self.kind.label())
         } else {
             format!("[{}]", self.kind.label())
         };
-
-        let mut header_span = Span::from_token(header_label, sem_token);
-        header_span.style.cell.bold = true;
+        let header_span = Span::bold_token(header_label, sem_token);
 
         let inner_w = style.inner_width(fallback_width);
         let theme = reporter.theme();
@@ -96,25 +79,25 @@ impl Widget for Alert<'_> {
                     ];
                     lines.push(Line::new(
                         LineSource::Spans(&spans, theme),
-                                         LineStyle::default(),
+                        LineStyle::default(),
                     ));
                 } else {
                     lines.push(Line::new(
                         LineSource::Text(&raw, CellStyle::default()),
-                                         LineStyle::default(),
+                        LineStyle::default(),
                     ));
                 }
             }
         } else {
             lines.push(Line::new(
                 LineSource::Spans(&[header_span], theme),
-                                 LineStyle::default(),
+                LineStyle::default(),
             ));
             lines.push(Line::default());
             for raw in wrap_visible(self.text, inner_w) {
                 lines.push(Line::new(
                     LineSource::Text(&raw, CellStyle::default()),
-                                     LineStyle::default(),
+                    LineStyle::default(),
                 ));
             }
         }

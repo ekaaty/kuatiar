@@ -73,8 +73,21 @@ macro_rules! impl_action_conv {
     };
 }
 
-impl_action_conv!(CommandDTO, Command { name, target_id, args });
+impl_action_conv!(
+    CommandDTO,
+    Command {
+        name,
+        target_id,
+        args
+    }
+);
 impl_action_conv!(FieldInputDTO, FieldInput { name, value });
 impl_action_conv!(FlagToggleDTO, FlagToggle { name, checked });
-impl_action_conv!(SelectionDTO, Selection { component_id, selected_ids });
+impl_action_conv!(
+    SelectionDTO,
+    Selection {
+        component_id,
+        selected_ids
+    }
+);
 impl_action_conv!(CancelDTO, Cancel { target_id, reason });

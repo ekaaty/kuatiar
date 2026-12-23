@@ -60,8 +60,11 @@ impl Widget for TextBox<'_> {
                 kuatiar_protocols::outputs::v1::TextRole::Body,
             )
             .with_level(opts.level as isize);
-            if let Some(tok) = opts.bg_token.and_then(kuatiar_protocols::SemanticToken::from_name) {
-                dto = dto.with_token(tok);
+            if let Some(raw) = opts.bg_token {
+                dto = dto.with_token(crate::theme::Theme::parse_semantic_token(
+                    raw,
+                    kuatiar_protocols::SemanticToken::Default,
+                ));
             }
             reporter.emit_output(dto);
             return;

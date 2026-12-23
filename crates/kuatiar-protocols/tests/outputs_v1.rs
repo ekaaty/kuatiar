@@ -9,8 +9,7 @@ use std::collections::HashMap;
 use kuatiar_protocols::outputs::v1::{
     AlertDTO, AlertKind, BadgeDTO, CodeDTO, ColAlign, ColumnSpec, FlowDTO, FlowEdge, FlowNode,
     ListDTO, ListEntry, OutputDTO, OutputEnvelope, ProgressDTO, PropertyEntry, PropertyListDTO,
-    QuoteDTO, RawDataDTO, StateDTO, StateScope, StatusDTO, StatusKind, TableDTO, TextDTO,
-    TextRole,
+    QuoteDTO, RawDataDTO, StateDTO, StateScope, StatusDTO, StatusKind, TableDTO, TextDTO, TextRole,
 };
 use kuatiar_protocols::{SemanticToken, OUTPUT_SCHEMA};
 use serde_json::{json, Value};
@@ -24,20 +23,20 @@ fn roundtrip_all_output_dtos() {
     let envelopes: Vec<OutputEnvelope> = vec![
         OutputEnvelope::new(
             TextDTO::new("System Overview", TextRole::Title)
-            .with_level(0)
-            .with_token(SemanticToken::Title0)
-            .with_uppercase(true),
+                .with_level(0)
+                .with_token(SemanticToken::Title0)
+                .with_uppercase(true),
         )
         .with_id("txt_1"),
         OutputEnvelope::new(
             QuoteDTO::new("Simplicity is prerequisite for reliability.")
-            .with_citation("Edsger W. Dijkstra")
-            .with_level(1),
+                .with_citation("Edsger W. Dijkstra")
+                .with_level(1),
         ),
         OutputEnvelope::new(
             CodeDTO::new("cargo test --workspace", Some("bash".to_string()))
-            .with_line_numbers(true)
-            .with_level(2),
+                .with_line_numbers(true)
+                .with_level(2),
         ),
         OutputEnvelope::new(BadgeDTO::badge("✔", "READY", SemanticToken::Success)),
         OutputEnvelope::new(BadgeDTO::label("BETA", SemanticToken::Info)),
@@ -45,29 +44,29 @@ fn roundtrip_all_output_dtos() {
         OutputEnvelope::new(AlertDTO::new(
             AlertKind::Warning,
             Some("DISK".to_string()),
-                                          "Low free space",
-                                          false,
+            "Low free space",
+            false,
         )),
         OutputEnvelope::new(ProgressDTO::new(
             Some(50.0),
-                                             100.0,
-                                             Some("Build".to_string()),
-                                             SemanticToken::Highlight,
+            100.0,
+            Some("Build".to_string()),
+            SemanticToken::Highlight,
         ))
         .with_id("job_build"),
         OutputEnvelope::new(PropertyListDTO::new(
             vec![PropertyEntry {
                 key: "Host".to_string(),
-                                                 value: "node01".to_string(),
-                                                 token: Some(SemanticToken::Warning),
+                value: "node01".to_string(),
+                token: Some(SemanticToken::Warning),
             }],
             1,
         )),
         OutputEnvelope::new(ListDTO::ordered(
             vec![ListEntry {
                 text: "First step".to_string(),
-                                             nested: false,
-                                             token: None,
+                nested: false,
+                token: None,
             }],
             1,
         )),
@@ -76,34 +75,34 @@ fn roundtrip_all_output_dtos() {
             vec![
                 ColumnSpec {
                     label: "Name".to_string(),
-                                          align: ColAlign::Left,
+                    align: ColAlign::Left,
                 },
                 ColumnSpec {
                     label: "PID".to_string(),
-                                          align: ColAlign::Right,
+                    align: ColAlign::Right,
                 },
             ],
             vec![vec!["sshd".to_string(), "942".to_string()]],
         )),
         OutputEnvelope::new(FlowDTO::graph(
             Some("CI".to_string()),
-                                           vec![
-                                               FlowNode {
-                                                   id: "a".to_string(),
-                                           label: "Lint".to_string(),
-                                           token: SemanticToken::Success,
-                                               },
-                                           FlowNode {
-                                               id: "b".to_string(),
-                                           label: "Test".to_string(),
-                                           token: SemanticToken::Highlight,
-                                           },
-                                           ],
-                                           vec![FlowEdge {
-                                               from: "a".to_string(),
-                                           to: "b".to_string(),
-                                           label: Some("pass".to_string()),
-                                           }],
+            vec![
+                FlowNode {
+                    id: "a".to_string(),
+                    label: "Lint".to_string(),
+                    token: SemanticToken::Success,
+                },
+                FlowNode {
+                    id: "b".to_string(),
+                    label: "Test".to_string(),
+                    token: SemanticToken::Highlight,
+                },
+            ],
+            vec![FlowEdge {
+                from: "a".to_string(),
+                to: "b".to_string(),
+                label: Some("pass".to_string()),
+            }],
         )),
         OutputEnvelope::new(StateDTO::new(StateScope::Session, false, vars)),
     ];
@@ -111,7 +110,7 @@ fn roundtrip_all_output_dtos() {
     for original in envelopes {
         let raw = serde_json::to_string(&original).expect("serialize OutputEnvelope");
         let parsed: OutputEnvelope =
-        serde_json::from_str(&raw).expect("deserialize OutputEnvelope");
+            serde_json::from_str(&raw).expect("deserialize OutputEnvelope");
         assert_eq!(original, parsed);
         assert_eq!(parsed.schema, OUTPUT_SCHEMA);
     }
@@ -130,8 +129,8 @@ fn roundtrip_raw_data_non_object_and_legacy_alias() {
 
     for item in payloads {
         let env = OutputEnvelope::new(RawDataDTO::new(item.clone()))
-        .with_id("raw_1")
-        .with_correlation_id("corr_1");
+            .with_id("raw_1")
+            .with_correlation_id("corr_1");
         let raw = serde_json::to_string(&env).expect("serialize RawData");
         let parsed: OutputEnvelope = serde_json::from_str(&raw).expect("deserialize RawData");
         assert_eq!(env, parsed);

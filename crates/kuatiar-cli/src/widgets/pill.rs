@@ -40,7 +40,7 @@ impl<'a> Pill<'a> {
         let bg_hex = theme.get(self.bg_token, self.bg_token);
         Line::new(
             LineSource::Text(&format!("  {combined}  "), CellStyle::new(bg_hex, true)),
-                  LineStyle::default(),
+            LineStyle::default(),
         )
         .render(theme, true)
     }
@@ -49,7 +49,7 @@ impl<'a> Pill<'a> {
 impl Widget for Pill<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            let token = SemanticToken::from_name(self.bg_token).unwrap_or(SemanticToken::Info);
+            let token = Theme::parse_semantic_token(self.bg_token, SemanticToken::Info);
             let dto = match self.icon.map(str::trim).filter(|s| !s.is_empty()) {
                 Some(ic) => BadgeDTO::badge(ic, self.text, token),
                 None => BadgeDTO::label(self.text, token),

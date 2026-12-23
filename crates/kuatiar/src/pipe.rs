@@ -18,8 +18,8 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
     loop {
         buf.clear();
         let Ok(n) = (&mut locked)
-        .take(MAX_PIPE_EVENT_BYTES + 1)
-        .read_until(b'\n', &mut buf)
+            .take(MAX_PIPE_EVENT_BYTES + 1)
+            .read_until(b'\n', &mut buf)
         else {
             break;
         };
@@ -52,7 +52,7 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
                 reporter.status(
                     "error",
                     &format!("Unsupported pipe protocol schema: {}", env.schema),
-                                1,
+                    1,
                 );
             }
             Err(_) => {

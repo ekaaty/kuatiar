@@ -219,9 +219,8 @@ pub enum ThemeAction {
 #[must_use]
 pub fn build_reporter(cli: &Cli) -> ConsoleReporter {
     let theme = match &cli.theme {
-        Some(spec) if !spec.trim().is_empty() => {
-            kuatiar_cli::colorscheme::resolve_scheme(spec).unwrap_or_else(|_| Theme::default_theme())
-        }
+        Some(spec) if !spec.trim().is_empty() => kuatiar_cli::colorscheme::resolve_scheme(spec)
+            .unwrap_or_else(|_| Theme::default_theme()),
         _ => Theme::default_theme(),
     };
 

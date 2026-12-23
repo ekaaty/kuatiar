@@ -30,14 +30,14 @@ impl<S: AsRef<str>> Widget for Flux<'_, S> {
         let step_list: Vec<&str> = self.steps.iter().map(AsRef::as_ref).collect();
         if reporter.is_json() {
             let nodes: Vec<FlowNode> = step_list
-            .iter()
-            .enumerate()
-            .map(|(idx, step)| FlowNode {
-                id: format!("step_{idx}"),
-                 label: (*step).to_string(),
-                 token: SemanticToken::Title0,
-            })
-            .collect();
+                .iter()
+                .enumerate()
+                .map(|(idx, step)| FlowNode {
+                    id: format!("step_{idx}"),
+                    label: (*step).to_string(),
+                    token: SemanticToken::Title0,
+                })
+                .collect();
             let lbl = (!self.label.trim().is_empty()).then(|| self.label.trim().to_string());
             reporter.emit_output(FlowDTO::pipeline(lbl, nodes));
             return;
@@ -45,9 +45,9 @@ impl<S: AsRef<str>> Widget for Flux<'_, S> {
 
         let is_rich = reporter.is_rich();
         let pills: Vec<String> = step_list
-        .iter()
-        .map(|step| Pill::new(step, None, "title_0").format_inline(reporter.theme(), is_rich))
-        .collect();
+            .iter()
+            .map(|step| Pill::new(step, None, "title_0").format_inline(reporter.theme(), is_rich))
+            .collect();
 
         let arrow = format!(" {} ", reporter.color(FLUX_ARROW, "success"));
 

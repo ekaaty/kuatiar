@@ -54,9 +54,9 @@ impl Widget for Rule<'_> {
         let ulevel = self.level as usize;
         let default_key = format!("title_{ulevel}");
         let resolved_color = self
-        .color_token
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| reporter.theme().get(&default_key, "default"));
+            .color_token
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| reporter.theme().get(&default_key, "default"));
 
         let glyph = resolve_line_glyph(ulevel, self.line_type, self.style);
         let rendered_line = format!(" {}", glyph.repeat(reporter.terminal_width(ulevel)));
@@ -67,25 +67,25 @@ impl Widget for Rule<'_> {
 
 fn resolve_line_glyph(ulevel: usize, line_type: Option<&str>, style: Option<&str>) -> &'static str {
     let resolved_type = line_type
-    .map(|s| s.trim().to_ascii_lowercase())
-    .filter(|s| !s.is_empty())
-    .unwrap_or_else(|| match ulevel {
-        0 => "under".to_string(),
-                    1 => "solid".to_string(),
-                    2 => "dashed".to_string(),
-                    _ => "dotted".to_string(),
-    });
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| match ulevel {
+            0 => "under".to_string(),
+            1 => "solid".to_string(),
+            2 => "dashed".to_string(),
+            _ => "dotted".to_string(),
+        });
 
     let resolved_style = style
-    .map(|s| s.trim().to_ascii_lowercase())
-    .filter(|s| !s.is_empty())
-    .unwrap_or_else(|| {
-        if ulevel == 0 || ulevel == 1 {
-            "strong".to_string()
-        } else {
-            "thin".to_string()
-        }
-    });
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            if ulevel == 0 || ulevel == 1 {
+                "strong".to_string()
+            } else {
+                "thin".to_string()
+            }
+        });
 
     match (resolved_type.as_str(), resolved_style.as_str()) {
         ("under", "strong") => LINE_CHAR_UNDER_STRONG,
