@@ -1,4 +1,4 @@
-//! @file cell.rs
+//! @file primitives/cell.rs
 //! @brief Atomic terminal cell (`Cell`) and cell styling descriptor (`CellStyle`).
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
@@ -8,6 +8,8 @@ use owo_colors::{DynColors, Style};
 
 use crate::style::{contrast_foreground, parse_hex_rgb, visible_width};
 use crate::theme::Theme;
+
+use kuatiar_protocols::SemanticToken;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CellStyle {
@@ -70,6 +72,12 @@ impl CellStyle {
             }
         }
         style
+    }
+
+    /// Creates a `CellStyle` directly from a closed `SemanticToken`.
+    #[must_use]
+    pub fn from_token(token: SemanticToken, contrast_bg: bool) -> Self {
+        Self::new(token.as_str(), contrast_bg)
     }
 }
 

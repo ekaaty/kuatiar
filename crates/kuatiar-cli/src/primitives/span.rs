@@ -1,4 +1,4 @@
-//! @file span.rs
+//! @file primitives/span.rs
 //! @brief Inline styled text molecule (`Span`) and decoupled style descriptor (`SpanStyle`).
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
@@ -8,6 +8,8 @@ use crate::primitives::cell::{Cell, CellStyle};
 use crate::primitives::line::{Line, LineSource, LineStyle};
 use crate::style::visible_width;
 use crate::theme::Theme;
+
+use kuatiar_protocols::SemanticToken;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SpanRole {
@@ -67,6 +69,12 @@ impl SpanStyle {
 
         Self { cell, role, pad }
     }
+
+    /// Creates a `SpanStyle` directly from a closed `SemanticToken`.
+    #[must_use]
+    pub fn from_token(token: SemanticToken) -> Self {
+        Self::new(SpanRole::Token(token.as_str().to_string()))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +89,15 @@ impl Span {
         Self {
             text: text.into(),
             style: SpanStyle::new(role),
+        }
+    }
+
+    /// Creates an inline `Span` styled with a closed `SemanticToken`.
+    #[must_use]
+    pub fn from_token(text: impl Into<String>, token: SemanticToken) -> Self {
+        Self {
+            text: text.into(),
+            style: SpanStyle::from_token(token),
         }
     }
 

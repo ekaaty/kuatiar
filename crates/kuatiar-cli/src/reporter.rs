@@ -20,6 +20,8 @@ use crate::widgets::{
     TableStyleConfig, TextBox, TextBoxOptions, Title, TitleOptions,
 };
 
+use kuatiar_protocols::outputs::v1::{OutputDTO, OutputEnvelope};
+
 pub trait Widget {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized));
 }
@@ -91,6 +93,18 @@ pub trait Reporter {
             .collect();
 
         styled_lines.join("\n")
+    }
+
+    /// Serializes a versioned `kuatiar.outputs.v1` `OutputEnvelope` as a single JSONL line.
+    fn emit_envelope(&mut self, envelope: &OutputEnvelope) {
+        if let Ok(serialized) = serde_json::to_string(envelope) {
+            self.write_stdout(&serialized);
+        }
+    }
+
+    /// Wraps an `OutputDTO` in a default `OutputEnvelope` and emits it as JSONL.
+    fn emit_output(&mut self, payload: impl Into<OutputDTO>) {
+        self.emit_envelope(&OutputEnvelope::new(payload));
     }
 }
 

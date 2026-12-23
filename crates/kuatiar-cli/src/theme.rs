@@ -15,6 +15,8 @@ pub use crate::defaults::MAX_THEME_BYTES;
 use crate::defaults::{DEFAULT_PALETTE, STYLE_DEFAULTS};
 use crate::style::{parse_hex_rgb, parse_style_expr, rgb_to_hex};
 
+use kuatiar_protocols::SemanticToken;
+
 const MAX_INI_VALUE_LEN: usize = 128;
 
 #[derive(Debug, Error)]
@@ -106,6 +108,18 @@ impl Theme {
             return parse_style_expr(&combined);
         }
         parse_style_expr(trimmed)
+    }
+
+    /// Resolves a closed protocol `SemanticToken` to its configured hex color in this theme.
+    #[must_use]
+    pub fn color_for_token(&self, token: SemanticToken) -> &str {
+        self.get(token.as_str(), "#fcfcfc")
+    }
+
+    /// Resolves a closed protocol `SemanticToken` into an `owo_colors::Style` using theme rules.
+    #[must_use]
+    pub fn style_for_token(&self, token: SemanticToken) -> Style {
+        self.resolve_style(token.as_str())
     }
 
     pub fn from_ini_str(content: &str, source_name: &str) -> Self {

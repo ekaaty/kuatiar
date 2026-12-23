@@ -19,7 +19,7 @@ pub use primitives::{
     Cell, CellStyle, Line, LineSource, LineStyle, Span, SpanRole, SpanStyle, Surface,
     SurfaceSource, SurfaceStyle, TextAlign,
 };
-pub use protocol::{OutputMode, PROTOCOL_VERSION};
+pub use protocol::{OutputDTO, OutputEnvelope, OutputMode, OUTPUT_SCHEMA, PROTOCOL_VERSION};
 pub use reporter::{ConsoleReporter, Reporter, Widget};
 pub use style::{
     contrast_foreground, parse_style_expr, rgb_to_hex, strip_ansi, visible_width, wrap_visible,

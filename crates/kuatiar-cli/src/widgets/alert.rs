@@ -1,10 +1,11 @@
-//! @file alert.rs
+//! @file widgets/alert.rs
 //! @brief GitHub-Flavored Markdown semantic callout `Alert` composed atop `Surface`.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
+pub use kuatiar_protocols::outputs::v1::AlertKind;
+use kuatiar_protocols::outputs::v1::AlertDTO;
 
 use crate::primitives::{
     CellStyle, Line, LineSource, LineStyle, Span, SpanRole, Surface, SurfaceSource, SurfaceStyle,
@@ -16,69 +17,13 @@ use crate::symbols::{
     BLOCK_LEFT_BAR,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AlertKind {
-    Note,
-    Tip,
-    Important,
-    Warning,
-    Caution,
-}
-
-impl AlertKind {
-    #[must_use]
-    pub fn from_name(name: &str) -> Self {
-        match name.trim().to_ascii_lowercase().as_str() {
-            "tip" => Self::Tip,
-            "important" => Self::Important,
-            "warning" | "warn" => Self::Warning,
-            "caution" | "danger" | "error" => Self::Caution,
-            _ => Self::Note,
-        }
-    }
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Note => "note",
-            Self::Tip => "tip",
-            Self::Important => "important",
-            Self::Warning => "warning",
-            Self::Caution => "caution",
-        }
-    }
-
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Note => "NOTE",
-            Self::Tip => "TIP",
-            Self::Important => "IMPORTANT",
-            Self::Warning => "WARNING",
-            Self::Caution => "CAUTION",
-        }
-    }
-
-    #[must_use]
-    pub const fn icon(self) -> &'static str {
-        match self {
-            Self::Note => ALERT_NOTE_ICON,
-            Self::Tip => ALERT_TIP_ICON,
-            Self::Important => ALERT_IMPORTANT_ICON,
-            Self::Warning => ALERT_WARNING_ICON,
-            Self::Caution => ALERT_CAUTION_ICON,
-        }
-    }
-
-    #[must_use]
-    pub const fn token(self) -> &'static str {
-        match self {
-            Self::Note => "info",
-            Self::Tip => "success",
-            Self::Important => "debug",
-            Self::Warning => "warning",
-            Self::Caution => "error",
-        }
+const fn alert_icon(kind: AlertKind) -> &'static str {
+    match kind {
+        AlertKind::Note => ALERT_NOTE_ICON,
+        AlertKind::Tip => ALERT_TIP_ICON,
+        AlertKind::Important => ALERT_IMPORTANT_ICON,
+        AlertKind::Warning => ALERT_WARNING_ICON,
+        AlertKind::Caution => ALERT_CAUTION_ICON,
     }
 }
 
@@ -103,28 +48,21 @@ impl<'a> Alert<'a> {
 impl Widget for Alert<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            reporter.emit_event(
-                "alert",
-                json!({
-                    "kind": self.kind.as_str(),
-                    "text": self.text,
-                    "compact": self.compact,
-                }),
-            );
+            reporter.emit_output(AlertDTO::new(self.kind, None, self.text, self.compact));
             return;
         }
 
-        let token = self.kind.token();
+        let sem_token = self.kind.token();
         let fallback_width = reporter.terminal_width(1);
         let style = SurfaceStyle {
             pad_left: 2,
             pad_right: 2,
             pad_top: 1,
             pad_bottom: 1,
-            bg_token: Some(token.to_string()),
+            bg_token: Some(sem_token.as_str().to_string()),
             tint_alpha: Some(0.16),
             left_bar_char: Some(BLOCK_LEFT_BAR.to_string()),
-            left_bar_token: Some(token.to_string()),
+            left_bar_token: Some(sem_token.as_str().to_string()),
             line: LineStyle {
                 indent: 1,
                 ..Default::default()
@@ -133,11 +71,12 @@ impl Widget for Alert<'_> {
         };
 
         let header_label = if reporter.is_rich() {
-            format!("{} {}", self.kind.icon(), self.kind.label())
+            format!("{} {}", alert_icon(self.kind), self.kind.label())
         } else {
             format!("[{}]", self.kind.label())
         };
-        let mut header_span = Span::new(header_label, SpanRole::Token(token.to_string()));
+
+        let mut header_span = Span::from_token(header_label, sem_token);
         header_span.style.cell.bold = true;
 
         let inner_w = style.inner_width(fallback_width);
@@ -157,25 +96,25 @@ impl Widget for Alert<'_> {
                     ];
                     lines.push(Line::new(
                         LineSource::Spans(&spans, theme),
-                        LineStyle::default(),
+                                         LineStyle::default(),
                     ));
                 } else {
                     lines.push(Line::new(
                         LineSource::Text(&raw, CellStyle::default()),
-                        LineStyle::default(),
+                                         LineStyle::default(),
                     ));
                 }
             }
         } else {
             lines.push(Line::new(
                 LineSource::Spans(&[header_span], theme),
-                LineStyle::default(),
+                                 LineStyle::default(),
             ));
             lines.push(Line::default());
             for raw in wrap_visible(self.text, inner_w) {
                 lines.push(Line::new(
                     LineSource::Text(&raw, CellStyle::default()),
-                    LineStyle::default(),
+                                     LineStyle::default(),
                 ));
             }
         }
