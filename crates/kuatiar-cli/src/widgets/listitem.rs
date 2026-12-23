@@ -1,10 +1,10 @@
-//! @file listitem.rs
+//! @file widgets/listitem.rs
 //! @brief Semantic `ListItem` widget supporting bullets, ordered indices, and status routing.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
+use kuatiar_protocols::outputs::v1::{ListDTO, ListEntry, StatusDTO, StatusKind};
 
 use crate::primitives::{Line, LineSource, LineStyle, Span, SpanRole};
 use crate::reporter::{Reporter, Widget};
@@ -40,9 +40,9 @@ impl<'a> ListItem<'a> {
             ListMarker::Bullet { nested, custom } => {
                 let target_level = if nested { level + 1 } else { level };
                 let marker = custom
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| bullet_for_level(target_level))
-                    .to_string();
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| bullet_for_level(target_level))
+                .to_string();
                 Self {
                     level: target_level,
                     marker,
@@ -79,33 +79,39 @@ impl Widget for ListItem<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
             match self.kind {
-                ListMarker::Status(kind) => reporter.emit_event(
-                    "status",
-                    json!({
-                        "kind": kind.trim().to_ascii_lowercase(),
-                        "message": self.message,
-                        "level": self.level,
-                        "stderr": self.to_stderr,
-                    }),
-                ),
-                ListMarker::Bullet { nested, .. } => reporter.emit_event(
-                    "item",
-                    json!({
-                        "message": self.message,
-                        "level": if nested { self.level.saturating_sub(1) } else { self.level },
-                        "nested": nested,
-                        "symbol": self.marker,
-                    }),
-                ),
-                ListMarker::Ordered(index) => reporter.emit_event(
-                    "item",
-                    json!({
-                        "message": self.message,
-                        "level": self.level,
-                        "index": index,
-                        "symbol": self.marker,
-                    }),
-                ),
+                ListMarker::Status(kind) => {
+                    let mut dto =
+                    StatusDTO::new(parse_status_kind(kind), self.message, self.level);
+                    dto.stderr = self.to_stderr;
+                    reporter.emit_output(dto);
+                }
+                ListMarker::Bullet { nested, .. } => {
+                    let base_level = if nested {
+                        self.level.saturating_sub(1)
+                    } else {
+                        self.level
+                    };
+                    let mut dto = ListDTO::unordered(
+                        vec![ListEntry {
+                            text: self.message.to_string(),
+                                                     nested,
+                                                     token: None,
+                        }],
+                        base_level,
+                    );
+                    dto.symbol = Some(self.marker.clone());
+                    reporter.emit_output(dto);
+                }
+                ListMarker::Ordered(_) => {
+                    reporter.emit_output(ListDTO::ordered(
+                        vec![ListEntry {
+                            text: self.message.to_string(),
+                                                          nested: false,
+                                                          token: None,
+                        }],
+                        self.level,
+                    ));
+                }
             }
             return;
         }
@@ -124,15 +130,15 @@ impl Widget for ListItem<'_> {
         marker_span.style.cell.bold = true;
         let msg_span = Span::new(
             format!(" {}", self.message),
-            SpanRole::Token(self.token.to_string()),
+                SpanRole::Token(self.token.to_string()),
         );
 
         let rendered = Line::new(
             LineSource::Spans(&[marker_span, msg_span], reporter.theme()),
-            LineStyle {
-                indent: self.level,
-                ..Default::default()
-            },
+                                 LineStyle {
+                                     indent: self.level,
+                                     ..Default::default()
+                                 },
         )
         .render(reporter.theme(), reporter.is_rich());
 
@@ -141,6 +147,19 @@ impl Widget for ListItem<'_> {
         } else {
             reporter.write_stdout(&rendered);
         }
+    }
+}
+
+fn parse_status_kind(raw: &str) -> StatusKind {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "notice" | "noti" => StatusKind::Notice,
+        "hint" => StatusKind::Hint,
+        "completed" | "done" | "success" | "succ" => StatusKind::Success,
+        "warning" | "warn" => StatusKind::Warning,
+        "error" => StatusKind::Error,
+        "critical" | "crit" => StatusKind::Critical,
+        "debug" | "dbg" => StatusKind::Debug,
+        _ => StatusKind::Info,
     }
 }
 

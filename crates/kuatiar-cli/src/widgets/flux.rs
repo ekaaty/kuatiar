@@ -1,10 +1,11 @@
-//! @file flux.rs
+//! @file widgets/flux.rs
 //! @brief Horizontal forward workflow `Flux` widget composing contrasting `Pill` items.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
+use kuatiar_protocols::outputs::v1::{FlowDTO, FlowNode};
+use kuatiar_protocols::SemanticToken;
 
 use crate::reporter::{Reporter, Widget};
 use crate::symbols::FLUX_ARROW;
@@ -28,21 +29,25 @@ impl<S: AsRef<str>> Widget for Flux<'_, S> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         let step_list: Vec<&str> = self.steps.iter().map(AsRef::as_ref).collect();
         if reporter.is_json() {
-            reporter.emit_event(
-                "flux",
-                json!({
-                    "label": self.label,
-                    "steps": step_list,
-                }),
-            );
+            let nodes: Vec<FlowNode> = step_list
+            .iter()
+            .enumerate()
+            .map(|(idx, step)| FlowNode {
+                id: format!("step_{idx}"),
+                 label: (*step).to_string(),
+                 token: SemanticToken::Title0,
+            })
+            .collect();
+            let lbl = (!self.label.trim().is_empty()).then(|| self.label.trim().to_string());
+            reporter.emit_output(FlowDTO::pipeline(lbl, nodes));
             return;
         }
 
         let is_rich = reporter.is_rich();
         let pills: Vec<String> = step_list
-            .iter()
-            .map(|step| Pill::new(step, None, "title_0").format_inline(reporter.theme(), is_rich))
-            .collect();
+        .iter()
+        .map(|step| Pill::new(step, None, "title_0").format_inline(reporter.theme(), is_rich))
+        .collect();
 
         let arrow = format!(" {} ", reporter.color(FLUX_ARROW, "success"));
 

@@ -1,10 +1,11 @@
-//! @file progress.rs
+//! @file widgets/progress.rs
 //! @brief Percentage `Progress` widget composed atop `Bar` with side/inside/hidden percentage and threshold bands.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
+use kuatiar_protocols::outputs::v1::ProgressDTO;
+use kuatiar_protocols::SemanticToken;
 
 use crate::primitives::{CellStyle, Line, LineSource, LineStyle};
 use crate::reporter::{Reporter, Widget};
@@ -19,6 +20,7 @@ pub enum PercentPlacement {
     Inside,
     Hidden,
 }
+
 #[derive(Debug, Clone)]
 pub struct ProgressOptions<'a> {
     pub max: f64,
@@ -73,28 +75,25 @@ impl Widget for Progress<'_> {
         let active_token = resolve_progress_token(f64::from(pct), opts);
 
         if reporter.is_json() {
-            reporter.emit_event(
-                "progress",
-                json!({
-                    "value": self.value,
-                    "max": safe_max,
-                    "percent": pct,
-                    "label": opts.label,
-                    "embedded": opts.embedded,
-                    "token": active_token,
-                }),
-            );
+            let sem_token =
+            SemanticToken::from_name(active_token).unwrap_or(SemanticToken::Highlight);
+            reporter.emit_output(ProgressDTO::new(
+                Some(self.value),
+                                                  safe_max,
+                                                  opts.label.map(ToString::to_string),
+                                                  sem_token,
+            ));
             return;
         }
 
         let bar_str = match opts.percent_placement {
             PercentPlacement::Inside => render_inside_percent_bar(
                 reporter.theme(),
-                reporter.is_rich(),
-                opts.width,
-                ratio,
-                pct,
-                active_token,
+                                                                  reporter.is_rich(),
+                                                                  opts.width,
+                                                                  ratio,
+                                                                  pct,
+                                                                  active_token,
             ),
             PercentPlacement::Side | PercentPlacement::Hidden => Bar::new(BarOptions {
                 direction: BarDirection::Horizontal,
@@ -115,11 +114,11 @@ impl Widget for Progress<'_> {
         };
 
         let label_prefix = opts
-            .label
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(|s| format!("{s} "))
-            .unwrap_or_default();
+        .label
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("{s} "))
+        .unwrap_or_default();
 
         let composed = format!("{label_prefix}[{bar_str}]{pct_suffix}");
         if opts.embedded {
@@ -145,10 +144,10 @@ fn render_inside_percent_bar(
         length: len,
         fill_ratio: ratio,
         fill_glyph: Some("█"),
-        track_glyph: Some("─"),
-        color_token: active_token,
-        track_token: "border",
-        level: 0,
+                                track_glyph: Some("─"),
+                                color_token: active_token,
+                                track_token: "border",
+                                level: 0,
     })
     .build_horizontal_line();
 

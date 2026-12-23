@@ -1,10 +1,11 @@
-//! @file title.rs
+//! @file widgets/title.rs
 //! @brief Hierarchical section `Title` widget with automatic indicator and optional horizontal rules.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
+use kuatiar_protocols::outputs::v1::{TextDTO, TextRole};
+use kuatiar_protocols::SemanticToken;
 
 use crate::reporter::{Reporter, Widget};
 use crate::symbols::title_indicator_for_level;
@@ -51,17 +52,30 @@ impl<'a> Title<'a> {
 
 impl Widget for Title<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
+        let default_token = match self.level {
+            0 => "title_0",
+            1 => "title_1",
+            2 => "title_2",
+            3 => "title_3",
+            4 => "title_4",
+            5 => "title_5",
+            _ => "default",
+        };
+        let resolved_color = self.options.color_token.unwrap_or(default_token);
+
         if reporter.is_json() {
-            reporter.emit_event(
-                "title",
-                json!({
-                    "text": self.text,
-                    "level": self.level,
-                    "color": self.options.color_token,
-                    "no_rule_after": self.options.no_rule_after,
-                    "uppercase": self.options.uppercase,
-                }),
-            );
+            let role = if self.options.no_rule_after || self.level < 0 {
+                TextRole::Subtitle
+            } else {
+                TextRole::Title
+            };
+            let mut dto = TextDTO::new(self.text, role)
+            .with_level(self.level)
+            .with_uppercase(self.options.uppercase);
+            if let Some(tok) = SemanticToken::from_name(resolved_color) {
+                dto = dto.with_token(tok);
+            }
+            reporter.emit_output(dto);
             return;
         }
 
@@ -75,15 +89,6 @@ impl Widget for Title<'_> {
         } else {
             self.level as usize
         };
-        let resolved_color = self.options.color_token.unwrap_or(match self.level {
-            0 => "title_0",
-            1 => "title_1",
-            2 => "title_2",
-            3 => "title_3",
-            4 => "title_4",
-            5 => "title_5",
-            _ => "default",
-        });
 
         let heading_text = if self.options.uppercase {
             self.text.to_uppercase()
@@ -92,8 +97,8 @@ impl Widget for Title<'_> {
         };
         let header = reporter.format_message(
             &format!("{indicator} {heading_text}"),
-            display_level,
-            resolved_color,
+                                             display_level,
+                                             resolved_color,
         );
         reporter.write_stdout(&format!("\n {header}"));
 

@@ -4,8 +4,6 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
-
 use crate::primitives::{LineStyle, Surface, SurfaceSource, SurfaceStyle};
 use crate::reporter::{Reporter, Widget};
 
@@ -57,15 +55,15 @@ impl Widget for TextBox<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         let opts = &self.options;
         if reporter.is_json() {
-            reporter.emit_event(
-                "textbox",
-                json!({
-                    "content": self.content,
-                    "level": opts.level,
-                    "bg_token": opts.bg_token,
-                    "tint_alpha": opts.tint_alpha,
-                }),
-            );
+            let mut dto = kuatiar_protocols::outputs::v1::TextDTO::new(
+                self.content,
+                kuatiar_protocols::outputs::v1::TextRole::Body,
+            )
+            .with_level(opts.level as isize);
+            if let Some(tok) = opts.bg_token.and_then(kuatiar_protocols::SemanticToken::from_name) {
+                dto = dto.with_token(tok);
+            }
+            reporter.emit_output(dto);
             return;
         }
 

@@ -4,8 +4,6 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
-
 use crate::primitives::{Cell, CellStyle, Line, LineSource, LineStyle};
 use crate::reporter::{Reporter, Widget};
 use crate::symbols::{
@@ -115,14 +113,15 @@ impl<'a> Bar<'a> {
 impl Widget for Bar<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            reporter.emit_event(
-                "bar",
-                json!({
-                    "length": self.options.length,
-                    "fill_ratio": self.options.fill_ratio.clamp(0.0, 1.0),
-                    "color": self.options.color_token,
-                }),
-            );
+            let ratio = self.options.fill_ratio.clamp(0.0, 1.0);
+            let tok = kuatiar_protocols::SemanticToken::from_name(self.options.color_token)
+            .unwrap_or(kuatiar_protocols::SemanticToken::Highlight);
+            reporter.emit_output(kuatiar_protocols::outputs::v1::ProgressDTO::new(
+                Some(ratio * 100.0),
+                                                                                  100.0,
+                                                                                  None,
+                                                                                  tok,
+            ));
             return;
         }
         let rendered = match self.options.direction {

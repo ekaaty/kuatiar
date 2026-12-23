@@ -81,8 +81,8 @@ fn legacy_and_migrated_widgets_emit_valid_jsonl_stream() {
     ui.render(&Rule::new(1, None, None, None));
     ui.table(&TableData {
         title: "T".into(),
-        headers: vec!["K".into()],
-        rows: vec![TableRow::from_cols(["V"])],
+             headers: vec!["K".into()],
+             rows: vec![TableRow::from_cols(["V"])],
     });
     ui.json_dump(&Payload {
         component: "core",
@@ -90,28 +90,54 @@ fn legacy_and_migrated_widgets_emit_valid_jsonl_stream() {
     })
     .expect("json dump");
 
-    let lines: Vec<Value> = out
-        .as_string()
-        .lines()
-        .map(|l| serde_json::from_str::<Value>(l).expect("valid JSONL line"))
-        .collect();
+    let raw_output = out.as_string();
+    let raw_lines: Vec<&str> = raw_output.lines().collect();
+    assert_eq!(raw_lines.len(), 16);
 
-    assert_eq!(lines.len(), 16);
-    assert_eq!(lines[0]["version"], PROTOCOL_VERSION);
-    assert_eq!(lines[0]["event"], "custom_ping");
-    assert_eq!(lines[1]["event"], "title");
+    // Line 0 is the legacy custom event helper
+    let legacy_val: Value = serde_json::from_str(raw_lines[0]).expect("legacy JSONL line");
+    assert_eq!(legacy_val["version"], PROTOCOL_VERSION);
+    assert_eq!(legacy_val["event"], "custom_ping");
+
+    // All 15 widget outputs deserialize cleanly as versioned kuatiar.outputs.v1 envelopes
+    let envelopes: Vec<OutputEnvelope> = raw_lines[1..]
+    .iter()
+    .map(|l| serde_json::from_str::<OutputEnvelope>(l).expect("valid OutputEnvelope"))
+    .collect();
+
+    assert_eq!(envelopes.len(), 15);
+    for env in &envelopes {
+        assert_eq!(env.schema, OUTPUT_SCHEMA);
+    }
+
+    let lines: Vec<Value> = raw_lines
+    .iter()
+    .map(|l| serde_json::from_str::<Value>(l).expect("valid JSONL line"))
+    .collect();
+
+    assert_eq!(lines[1]["event"], "text");
+    assert_eq!(lines[1]["role"], "title");
     assert_eq!(lines[2]["event"], "status");
     assert_eq!(lines[2]["stderr"], true);
-
-    // Alert is already migrated to kuatiar.outputs.v1
-    assert_eq!(lines[10]["schema"], OUTPUT_SCHEMA);
+    assert_eq!(lines[3]["event"], "list");
+    assert_eq!(lines[4]["event"], "badge");
+    assert_eq!(lines[5]["event"], "badge");
+    assert_eq!(lines[6]["event"], "flow");
+    assert_eq!(lines[7]["event"], "text");
+    assert_eq!(lines[8]["event"], "code");
+    assert_eq!(lines[9]["event"], "quote");
     assert_eq!(lines[10]["event"], "alert");
     assert_eq!(lines[10]["kind"], "caution");
     assert_eq!(lines[10]["stderr"], true);
-
-    assert_eq!(lines[15]["event"], "json");
-    assert_eq!(lines[15]["component"], "core");
+    assert_eq!(lines[11]["event"], "progress");
+    assert_eq!(lines[12]["event"], "progress");
+    assert_eq!(lines[13]["event"], "text");
+    assert_eq!(lines[13]["role"], "rule");
+    assert_eq!(lines[14]["event"], "table");
+    assert_eq!(lines[15]["event"], "raw_data");
+    assert_eq!(lines[15]["payload"]["component"], "core");
 }
+
 
 #[test]
 fn render_envelope_consumes_outputs_v1_and_routes_streams() {

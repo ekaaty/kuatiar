@@ -37,7 +37,7 @@ impl<'a, T: Serialize> JsonDump<'a, T> {
     pub fn try_render(&self, reporter: &mut (impl Reporter + ?Sized)) -> io::Result<()> {
         if reporter.is_json() {
             let val = serde_json::to_value(self.payload).map_err(io::Error::other)?;
-            reporter.emit_event("json", val);
+            reporter.emit_output(kuatiar_protocols::outputs::v1::RawDataDTO::new(val));
             return Ok(());
         }
 

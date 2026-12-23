@@ -1,8 +1,10 @@
-//! @file table.rs
+//! @file widgets/table.rs
 //! @brief Multi-column dynamic `Table` widget and styling configuration.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
+
+use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, TableDTO};
 
 use crate::reporter::{Reporter, Widget};
 use crate::style::{strip_ansi, visible_width};
@@ -21,8 +23,8 @@ impl TableRow {
     #[must_use]
     pub fn from_cols<I, S>(cols: I) -> Self
     where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
+    I: IntoIterator<Item = S>,
+    S: Into<String>,
     {
         Self(cols.into_iter().map(Into::into).collect())
     }
@@ -98,10 +100,10 @@ impl<'a> Table<'a> {
                 self.data.headers.clone()
             } else {
                 self.data
-                    .headers
-                    .iter()
-                    .map(|h| strip_ansi(h).to_uppercase())
-                    .collect()
+                .headers
+                .iter()
+                .map(|h| strip_ansi(h).to_uppercase())
+                .collect()
             };
             let line = format_cells(&hdr_cells, widths, |cell| {
                 if !rich || cell.contains('\x1b') {
@@ -137,15 +139,17 @@ impl<'a> Table<'a> {
 impl Widget for Table<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            let rows: Vec<&[String]> = self.data.rows.iter().map(|r| r.0.as_slice()).collect();
-            reporter.emit_event(
-                "table",
-                serde_json::json!({
-                    "title": self.data.title,
-                    "headers": self.data.headers,
-                    "rows": rows,
-                }),
-            );
+            let headers: Vec<ColumnSpec> = self
+            .data
+            .headers
+            .iter()
+            .map(|h| ColumnSpec {
+                label: h.clone(),
+                 align: ColAlign::Left,
+            })
+            .collect();
+            let rows: Vec<Vec<String>> = self.data.rows.iter().map(|r| r.0.clone()).collect();
+            reporter.emit_output(TableDTO::new(&self.data.title, headers, rows));
             return;
         }
 
@@ -160,7 +164,7 @@ impl Widget for Table<'_> {
                 -lvl,
                 TitleOptions {
                     color_token: Some(&self.style.title_color),
-                    ..Default::default()
+                       ..Default::default()
                 },
             )
             .render(reporter);
@@ -175,10 +179,10 @@ impl Widget for Table<'_> {
 
 fn compute_column_widths(data: &TableData, term_width: usize) -> Vec<usize> {
     let cols = data
-        .rows
-        .iter()
-        .map(|r| r.0.len())
-        .fold(data.headers.len(), usize::max);
+    .rows
+    .iter()
+    .map(|r| r.0.len())
+    .fold(data.headers.len(), usize::max);
     if cols == 0 {
         return Vec::new();
     }
@@ -194,35 +198,35 @@ fn compute_column_widths(data: &TableData, term_width: usize) -> Vec<usize> {
     }
 
     let avail = term_width
-        .saturating_sub(6 + (cols.saturating_sub(1) * 3))
-        .max(cols * 6);
+    .saturating_sub(6 + (cols.saturating_sub(1) * 3))
+    .max(cols * 6);
     let total: usize = max_w.iter().sum();
     if total <= avail {
         return max_w;
     }
     max_w
-        .into_iter()
-        .map(|w| ((w * avail) / total).max(6))
-        .collect()
+    .into_iter()
+    .map(|w| ((w * avail) / total).max(6))
+    .collect()
 }
 
 fn format_cells<F>(cells: &[String], widths: &[usize], mut paint: F) -> String
 where
-    F: FnMut(&str) -> String,
+F: FnMut(&str) -> String,
 {
     let last = widths.len().saturating_sub(1);
     widths
-        .iter()
-        .enumerate()
-        .map(|(i, &w)| {
-            let raw = cells.get(i).map(String::as_str).unwrap_or("");
-            if i == last {
-                paint(raw)
-            } else {
-                let pad = w.saturating_sub(visible_width(raw));
-                let padded = format!("{raw}{}   ", " ".repeat(pad));
-                paint(&padded)
-            }
-        })
-        .collect()
+    .iter()
+    .enumerate()
+    .map(|(i, &w)| {
+        let raw = cells.get(i).map(String::as_str).unwrap_or("");
+        if i == last {
+            paint(raw)
+        } else {
+            let pad = w.saturating_sub(visible_width(raw));
+            let padded = format!("{raw}{}   ", " ".repeat(pad));
+            paint(&padded)
+        }
+    })
+    .collect()
 }

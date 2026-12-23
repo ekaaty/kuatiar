@@ -1,10 +1,10 @@
-//! @file blockquote.rs
+//! @file widgets/blockquote.rs
 //! @brief Indented vertical-accent `Blockquote` widget composed atop `Surface`.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use serde_json::json;
+use kuatiar_protocols::outputs::v1::QuoteDTO;
 
 use crate::primitives::{LineStyle, Surface, SurfaceSource, SurfaceStyle};
 use crate::reporter::{Reporter, Widget};
@@ -26,10 +26,7 @@ impl<'a> Blockquote<'a> {
 impl Widget for Blockquote<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            reporter.emit_event(
-                "blockquote",
-                json!({ "text": self.text, "level": self.level }),
-            );
+            reporter.emit_output(QuoteDTO::new(self.text).with_level(self.level));
             return;
         }
 
@@ -46,6 +43,6 @@ impl Widget for Blockquote<'_> {
             ..Default::default()
         };
         Surface::new(SurfaceSource::WrappedText(self.text, fallback_width), style)
-            .render_to(reporter, fallback_width);
+        .render_to(reporter, fallback_width);
     }
 }
