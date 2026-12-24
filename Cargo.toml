@@ -1,20 +1,21 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/kuatiar-protocols",
+    "crates/kuatiar-cli",
     "crates/kuatiar",
-    "crates/kuatiar-bin",
 ]
 
 [workspace.package]
-version = "0.9.89"
-edition = "2021"
-authors = ["Christian Tosta"]
+version = "0.9.90"
 license = "Apache-2.0"
+authors = ["Christian Tosta"]
 repository = "https://github.com/ekaaty/kuatiar"
+edition = "2021"
 
 [profile.release]
 opt-level = "z"
-lto = true 
 codegen-units = 1
 strip = "symbols"
 panic = "abort"
+lto = true

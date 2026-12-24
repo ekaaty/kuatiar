@@ -51,7 +51,7 @@ Installed layout:
 ### Rust Library
 
 ```rust
-use kuatiar::{
+use kuatiar_cli::{
     Alert, AlertKind, ConsoleReporter, Progress, ProgressOptions, TableData, TableRow, Theme,
 };
 

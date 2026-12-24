@@ -99,7 +99,7 @@ check:
 showcase:
 	@$(call __title,KUATIAR VISUAL SHOWCASE,0)
 	@$(call __line,0,solid,strong,)
-	@$(CARGO) run --quiet -p kuatiar --example showcase
+	@$(CARGO) run --quiet -p kuatiar-cli --example showcase
 
 install: build
 	@$(call __title,Installing Kuatiar ($(PREFIX)),0)
