@@ -47,8 +47,8 @@ jobs:
 
       - name: Run showcase smoke test
         run: |
-          cargo run --quiet -p kuatiar --example showcase -- --plain
-          cargo run --quiet -p kuatiar --example showcase -- --json
+          cargo run --quiet -p kuatiar-cli --example showcase -- --plain
+          cargo run --quiet -p kuatiar-cli --example showcase -- --json
 
       - name: Audit REUSE & SPDX compliance
         uses: fsfe/reuse-action@v6
