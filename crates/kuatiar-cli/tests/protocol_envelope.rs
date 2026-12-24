@@ -1,5 +1,5 @@
 //! @file tests/protocol_envelope.rs
-//! @brief Tests for `OutputMode`, legacy `emit_event`, and `kuatiar.outputs.v1` envelope emission.
+//! @brief Tests for `OutputMode` and `kuatiar.outputs.v1` envelope emission.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -64,7 +64,6 @@ fn all_widgets_emit_valid_outputs_v1_stream() {
     }
 
     let (mut ui, out, _) = json_reporter(80);
-    //ui.emit_event("custom_ping", json!({ "ok": true }));
     ui.title("Build", 0);
     ui.status("error", "Boom", 1);
     ui.item("Task", 1, false, None);
@@ -252,4 +251,38 @@ fn render_envelope_consumes_outputs_v1_and_routes_streams() {
     let stderr_str = err.as_string();
     assert!(stderr_str.contains("Fatal status"));
     assert!(stderr_str.contains("[CAUTION] HALT: Fatal alert"));
+}
+
+#[test]
+fn table_alignment_with_ansi_preserves_visible_column_widths() {
+    use kuatiar_cli::{visible_width, TableStyleConfig};
+    use kuatiar_protocols::outputs::v1::ColAlign;
+
+    let (mut ui, out, _) = common::rich_reporter(60);
+    let data = TableData {
+        title: "Aligned".to_string(),
+        headers: vec!["Key".to_string(), "Count".to_string(), "State".to_string()],
+        rows: vec![
+            TableRow::from_cols(["alpha", "7", "\x1b[1;32mok\x1b[0m"]),
+            TableRow::from_cols(["beta", "1234", "\x1b[1;31mfail\x1b[0m"]),
+        ],
+    };
+
+    ui.table_with_style(
+        &data,
+        &TableStyleConfig {
+            alignments: vec![ColAlign::Left, ColAlign::Right, ColAlign::Center],
+            ..Default::default()
+        },
+    );
+
+    let data_lines: Vec<String> = out
+        .as_string()
+        .lines()
+        .filter(|l| l.contains("alpha") || l.contains("beta"))
+        .map(ToString::to_string)
+        .collect();
+
+    assert_eq!(data_lines.len(), 2);
+    assert_eq!(visible_width(&data_lines[0]), visible_width(&data_lines[1]));
 }

@@ -380,7 +380,19 @@ impl Reporter for StderrForwarder<'_> {
         self.0.write_stderr(text);
     }
 
+    fn write_stdout_raw(&mut self, text: &str) {
+        self.0.write_stderr_raw(text);
+    }
+
     fn write_stderr(&mut self, text: &str) {
         self.0.write_stderr(text);
+    }
+
+    fn write_stderr_raw(&mut self, text: &str) {
+        self.0.write_stderr_raw(text);
+    }
+
+    fn flush(&mut self) {
+        self.0.flush();
     }
 }

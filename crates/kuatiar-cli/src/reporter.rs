@@ -31,7 +31,10 @@ pub trait Reporter {
     fn is_json(&self) -> bool;
     fn terminal_width(&self, level: usize) -> usize;
     fn write_stdout(&mut self, text: &str);
+    fn write_stdout_raw(&mut self, text: &str);
     fn write_stderr(&mut self, text: &str);
+    fn write_stderr_raw(&mut self, text: &str);
+    fn flush(&mut self) {}
 
     fn render<W: Widget + ?Sized>(&mut self, widget: &W) {
         widget.render(self);
@@ -161,8 +164,24 @@ impl ConsoleReporter {
         Reporter::write_stdout(self, text);
     }
 
+    pub fn write_stdout_raw(&mut self, text: &str) {
+        Reporter::write_stdout_raw(self, text);
+    }
+
     pub fn write_stderr(&mut self, text: &str) {
         Reporter::write_stderr(self, text);
+    }
+
+    pub fn write_stderr_raw(&mut self, text: &str) {
+        Reporter::write_stderr_raw(self, text);
+    }
+
+    pub fn flush(&mut self) {
+        Reporter::flush(self);
+    }
+
+    pub fn set_theme(&mut self, theme: Theme) {
+        self.theme = theme;
     }
 
     #[must_use]
@@ -322,7 +341,20 @@ impl Reporter for ConsoleReporter {
         let _ = writeln!(self.stdout, "{text}");
     }
 
+    fn write_stdout_raw(&mut self, text: &str) {
+        let _ = write!(self.stdout, "{text}");
+    }
+
     fn write_stderr(&mut self, text: &str) {
         let _ = writeln!(self.stderr, "{text}");
+    }
+
+    fn write_stderr_raw(&mut self, text: &str) {
+        let _ = write!(self.stderr, "{text}");
+    }
+
+    fn flush(&mut self) {
+        let _ = self.stdout.flush();
+        let _ = self.stderr.flush();
     }
 }

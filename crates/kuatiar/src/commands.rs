@@ -68,7 +68,7 @@ pub fn dispatch(reporter: &mut ConsoleReporter, cmd: Commands) {
                 reporter.color(&joined, &token)
             };
             if no_newline {
-                print!("{painted}");
+                reporter.write_stdout_raw(&painted);
             } else {
                 reporter.write_stdout(&painted);
             }
@@ -208,7 +208,7 @@ fn handle_theme(reporter: &mut ConsoleReporter, action: ThemeAction) {
         ThemeAction::Load { name } => match kuatiar_cli::colorscheme::resolve_scheme(&name) {
             Ok(loaded) => match loaded.save_to_themerc() {
                 Ok(dest) => {
-                    *reporter = std::mem::take(reporter).with_theme(loaded.clone());
+                    reporter.set_theme(loaded.clone());
                     reporter.status(
                         "success",
                         &format!("Loaded theme '{}' -> {}", loaded.name, dest.display()),
