@@ -33,7 +33,7 @@ pub use code::CodeDTO;
 pub use envelope::OutputEnvelope;
 pub use flow::{FlowDTO, FlowEdge, FlowNode};
 pub use list::{ListDTO, ListEntry};
-pub use progress::ProgressDTO;
+pub use progress::{ProgressDTO, ProgressRole};
 pub use property_list::{PropertyEntry, PropertyListDTO};
 pub use quote::QuoteDTO;
 pub use raw_data::RawDataDTO;
@@ -98,6 +98,8 @@ pub enum OutputDTO {
         stderr: bool,
     },
     Progress {
+        #[serde(default, skip_serializing_if = "ProgressRole::is_default")]
+        role: ProgressRole,
         #[serde(skip_serializing_if = "Option::is_none")]
         value: Option<f64>,
         #[serde(default = "default_max")]
@@ -218,6 +220,7 @@ impl_output_conv!(
 impl_output_conv!(
     ProgressDTO,
     Progress {
+        role,
         value,
         max,
         percent,
