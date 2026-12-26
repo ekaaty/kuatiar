@@ -6,55 +6,79 @@
 
 use std::process;
 
+use kuatiar_cli::theme::store;
 use kuatiar_cli::{
-    Alert, AlertKind, Bar, BarDirection, BarOptions, BarStyle, Blockquote, CodeBox, CodeBoxOptions,
-    ConsoleReporter, PercentPlacement, Pill, Progress, ProgressOptions, TableData, TableRow,
-    TableStyleConfig, Theme, TitleOptions,
+    Alert, AlertKind, Badge, Code, Flow, KuatiarConfig, List, PercentPlacement, Progress, Quote,
+    RawData, ReportEngine, Status, Table, TableStyleConfig, Text, Theme,
 };
+use kuatiar_protocols::outputs::v1::{ColumnSpec, FlowNode, ListEntry, StatusKind};
+use kuatiar_protocols::SemanticToken;
 
 use crate::cli::{Commands, ThemeAction};
 
-pub fn dispatch(reporter: &mut ConsoleReporter, cmd: Commands) {
+pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
     match cmd {
-        Commands::Theme { action } => handle_theme(reporter, action),
+        Commands::Theme { action } => handle_theme(engine, action),
         Commands::Title {
             level,
             color,
             no_rule_after,
             text,
         } => {
-            reporter.title_with_options(
-                &text.join(" "),
-                level,
-                TitleOptions {
-                    color_token: color.as_deref(),
-                    no_rule_after,
-                    ..Default::default()
-                },
-            );
+            let joined = text.join(" ");
+            let mut widget = if no_rule_after {
+                Text::subtitle(&joined, level)
+            } else {
+                Text::title(&joined, level)
+            };
+            if let Some(tok) = color.as_deref().and_then(SemanticToken::from_name) {
+                widget = widget.with_token(tok);
+            }
+            engine.render(&widget);
+        }
+        Commands::Caption { level, token, text } => {
+            let joined = text.join(" ");
+            let mut widget = Text::caption(&joined, level);
+            if let Some(tok) = token.as_deref().and_then(SemanticToken::from_name) {
+                widget = widget.with_token(tok);
+            }
+            engine.render(&widget);
         }
         Commands::Status {
             kind,
             level,
             message,
-        } => reporter.status(&kind, &message.join(" "), level),
+        } => {
+            engine.render(&Status::new(
+                Status::parse_kind(&kind),
+                &message.join(" "),
+                level,
+            ));
+        }
         Commands::Item {
             level,
             nested,
             symbol,
             message,
-        } => reporter.item(&message.join(" "), level, nested, symbol.as_deref()),
+        } => {
+            let entry = ListEntry {
+                text: message.join(" "),
+                nested,
+                token: None,
+            };
+            engine.render(&List::unordered(&[entry], level).with_symbol(symbol.as_deref()));
+        }
         Commands::Line {
             level,
             line_type,
             style,
             color,
-        } => reporter.line(
-            level,
-            color.as_deref(),
-            line_type.as_deref(),
-            style.as_deref(),
-        ),
+        } => {
+            let tok = color.as_deref().and_then(SemanticToken::from_name);
+            engine.render(
+                &Text::rule(level, tok).with_rule_styles(line_type.as_deref(), style.as_deref()),
+            );
+        }
         Commands::Color {
             token,
             bold,
@@ -63,14 +87,14 @@ pub fn dispatch(reporter: &mut ConsoleReporter, cmd: Commands) {
         } => {
             let joined = text.join(" ");
             let painted = if bold {
-                reporter.bold(&joined, &token)
+                engine.bold(&joined, &token)
             } else {
-                reporter.color(&joined, &token)
+                engine.color(&joined, &token)
             };
             if no_newline {
-                reporter.write_stdout_raw(&painted);
+                engine.write_stdout_raw(&painted);
             } else {
-                reporter.write_stdout(&painted);
+                engine.write_stdout(&painted);
             }
         }
         Commands::Code {
@@ -80,59 +104,60 @@ pub fn dispatch(reporter: &mut ConsoleReporter, cmd: Commands) {
             width,
             code,
         } => {
-            reporter.render(&CodeBox::new(
-                &code.join(" "),
-                CodeBoxOptions {
-                    language: lang.as_deref(),
-                    line_numbers,
-                    level,
-                    width,
-                },
-            ));
+            engine.render(
+                &Code::new(&code.join(" "))
+                    .with_language(lang.as_deref())
+                    .with_line_numbers(line_numbers)
+                    .with_level(level)
+                    .with_width(width),
+            );
         }
-        Commands::Quote { level, text } => {
-            reporter.render(&Blockquote::new(&text.join(" "), level));
+        Commands::Quote {
+            level,
+            citation,
+            text,
+        } => {
+            let joined = text.join(" ");
+            let mut widget = Quote::new(&joined, level);
+            if let Some(cit) = citation.as_deref() {
+                widget = widget.with_citation(cit);
+            }
+            engine.render(&widget);
         }
         Commands::Alert {
             kind,
+            title,
             compact,
             text,
         } => {
-            let alert_kind = AlertKind::from_name(&kind);
-            reporter.render(&Alert::new(alert_kind, &text.join(" "), compact));
+            let joined = text.join(" ");
+            let mut widget = Alert::new(AlertKind::from_name(&kind), &joined, compact);
+            if let Some(t) = title.as_deref() {
+                widget = widget.with_title(t);
+            }
+            engine.render(&widget);
         }
         Commands::Label { token, text } => {
-            reporter.render(&Pill::new(&text.join(" "), None, &token));
+            let tok = Theme::parse_semantic_token(&token, SemanticToken::Info);
+            engine.render(&Badge::label(&text.join(" "), tok));
         }
         Commands::Badge { icon, token, text } => {
-            reporter.render(&Pill::new(&text.join(" "), Some(&icon), &token));
+            let tok = Theme::parse_semantic_token(&token, SemanticToken::Success);
+            engine.render(&Badge::new(&icon, &text.join(" "), tok));
         }
-        Commands::Bar {
-            direction,
-            style,
-            length,
-            ratio,
+        Commands::Gauge {
+            value,
+            max,
+            label,
+            width,
             token,
-            level,
         } => {
-            let dir = match direction.trim().to_ascii_lowercase().as_str() {
-                "vertical" | "vert" | "v" => BarDirection::Vertical,
-                _ => BarDirection::Horizontal,
-            };
-            let bar_style = match style.trim().to_ascii_lowercase().as_str() {
-                "thin" => BarStyle::Thin,
-                "fractional" | "frac" => BarStyle::Fractional,
-                _ => BarStyle::Strong,
-            };
-            reporter.render(&Bar::new(BarOptions {
-                direction: dir,
-                style: bar_style,
-                length,
-                fill_ratio: ratio,
-                color_token: &token,
-                level,
-                ..Default::default()
-            }));
+            let tok = Theme::parse_semantic_token(&token, SemanticToken::Info);
+            engine.render(
+                &Progress::capacity(value, max, label.as_deref())
+                    .with_width(width)
+                    .with_token(tok),
+            );
         }
         Commands::Progress {
             value,
@@ -146,24 +171,19 @@ pub fn dispatch(reporter: &mut ConsoleReporter, cmd: Commands) {
             hard,
         } => {
             let pct_placement = match placement.trim().to_ascii_lowercase().as_str() {
-                "inside" => PercentPlacement::Inside,
+                "before" => PercentPlacement::Before,
                 "hidden" | "none" => PercentPlacement::Hidden,
-                _ => PercentPlacement::Side,
+                _ => PercentPlacement::After,
             };
-            reporter.render(&Progress::new(
-                value,
-                ProgressOptions {
-                    max,
-                    label: label.as_deref(),
-                    percent_placement: pct_placement,
-                    embedded,
-                    width,
-                    color_token: &token,
-                    soft_threshold: soft,
-                    hard_threshold: hard,
-                    thresholds: &[],
-                },
-            ));
+            let tok = Theme::parse_semantic_token(&token, SemanticToken::Highlight);
+            engine.render(
+                &Progress::new(value, max, label.as_deref())
+                    .with_placement(pct_placement)
+                    .with_embedded(embedded)
+                    .with_width(width)
+                    .with_token(tok)
+                    .with_thresholds(soft, hard),
+            );
         }
         Commands::Table {
             title,
@@ -172,56 +192,96 @@ pub fn dispatch(reporter: &mut ConsoleReporter, cmd: Commands) {
             key_color,
             rows,
         } => handle_table(
-            reporter,
-            title,
+            engine,
+            &title,
             &headers,
             no_borders,
             key_color.as_deref(),
             &rows,
         ),
-        Commands::Flux { label, steps } => reporter.flux_diagram(&steps, &label),
+        Commands::Flux { label, steps } => {
+            let nodes: Vec<FlowNode> = steps
+                .iter()
+                .enumerate()
+                .map(|(i, s)| FlowNode {
+                    id: format!("step_{i}"),
+                    label: s.clone(),
+                    token: SemanticToken::Title0,
+                })
+                .collect();
+            engine.render(&Flow::new(Some(&label), &nodes));
+        }
         Commands::Json { payload } => {
             let Ok(val) = serde_json::from_str::<serde_json::Value>(&payload) else {
-                reporter.status("error", "Invalid JSON payload passed to kuatiar json", 1);
+                engine.render(&Status::new(
+                    StatusKind::Error,
+                    "Invalid JSON payload passed to kuatiar json",
+                    1,
+                ));
                 process::exit(1);
             };
-            if reporter.json_dump(&val).is_err() {
+            if RawData::new(&val).try_render(engine).is_err() {
                 process::exit(1);
             }
         }
     }
 }
 
-fn handle_theme(reporter: &mut ConsoleReporter, action: ThemeAction) {
+fn handle_theme(engine: &mut ReportEngine, action: ThemeAction) {
     match action {
         ThemeAction::List => {
-            let active = Theme::default_theme().name;
-            reporter.title("Available Color Themes", 0);
-            for (name, _src) in kuatiar_cli::colorscheme::list_schemes() {
-                if name.eq_ignore_ascii_case(&active) {
-                    reporter.item(&format!("{name} (active)"), 1, false, Some("✔"));
-                } else {
-                    reporter.item(&name, 1, false, None);
+            let active = engine.theme.name.clone();
+            engine.render(&Text::title("Available Color Themes", 0));
+            let entries: Vec<ListEntry> = store::list_themes()
+                .into_iter()
+                .map(|(name, _src)| {
+                    if name.eq_ignore_ascii_case(&active) {
+                        ListEntry {
+                            text: format!("{name} (active)"),
+                            nested: false,
+                            token: Some(SemanticToken::Success),
+                        }
+                    } else {
+                        ListEntry {
+                            text: name,
+                            nested: false,
+                            token: None,
+                        }
+                    }
+                })
+                .collect();
+            engine.render(&List::unordered(&entries, 1));
+        }
+        ThemeAction::Load { name } => match store::resolve_theme(&name, &engine.theme.symbols) {
+            Ok(loaded) => {
+                let cfg = KuatiarConfig {
+                    active_theme: loaded.name.clone(),
+                };
+                match cfg.save() {
+                    Ok(dest) => {
+                        engine.set_theme(loaded.clone());
+                        engine.render(&Status::new(
+                            StatusKind::Success,
+                            &format!("Loaded theme '{}' -> {}", loaded.name, dest.display()),
+                            1,
+                        ));
+                    }
+                    Err(err) => {
+                        engine.render(&Status::new(
+                            StatusKind::Error,
+                            &format!("Failed to write kuatiar.ini: {err}"),
+                            1,
+                        ));
+                        process::exit(1);
+                    }
                 }
             }
-        }
-        ThemeAction::Load { name } => match kuatiar_cli::colorscheme::resolve_scheme(&name) {
-            Ok(loaded) => match loaded.save_to_themerc() {
-                Ok(dest) => {
-                    reporter.set_theme(loaded.clone());
-                    reporter.status(
-                        "success",
-                        &format!("Loaded theme '{}' -> {}", loaded.name, dest.display()),
-                        1,
-                    );
-                }
-                Err(err) => {
-                    reporter.status("error", &format!("Failed to write themerc: {err}"), 1);
-                    process::exit(1);
-                }
-            },
             Err(err) => {
-                reporter.status("error", &format!("Could not load theme '{name}': {err}"), 1);
+                engine.render(&Status::new(
+                    StatusKind::Error,
+                    &format!("Could not load theme '{name}': {err}"),
+                    1,
+                ));
                 process::exit(1);
             }
         },
@@ -250,30 +310,36 @@ fn split_table_row(entry: &str, multi_col_hint: bool) -> Vec<String> {
 }
 
 fn handle_table(
-    reporter: &mut ConsoleReporter,
-    title: String,
+    engine: &mut ReportEngine,
+    title: &str,
     headers: &str,
     no_borders: bool,
     key_color: Option<&str>,
     rows: &[String],
 ) {
-    let parsed_headers: Vec<String> = if headers.trim().is_empty() {
+    let parsed_headers: Vec<ColumnSpec> = if headers.trim().is_empty() {
         Vec::new()
     } else {
-        headers.split(',').map(|s| s.trim().to_string()).collect()
+        headers
+            .split(',')
+            .map(|s| ColumnSpec {
+                label: s.trim().to_string(),
+                align: Default::default(),
+            })
+            .collect()
     };
 
     let multi_col_hint = parsed_headers.len() > 2;
-    let parsed_rows: Vec<TableRow> = rows
+    let parsed_rows: Vec<Vec<String>> = rows
         .iter()
         .map(|entry| {
             let mut cols = split_table_row(entry, multi_col_hint);
             if let (Some(tok), Some(first)) = (key_color, cols.first_mut()) {
                 if !tok.trim().is_empty() {
-                    *first = reporter.bold(first, tok);
+                    *first = engine.bold(first, tok);
                 }
             }
-            TableRow(cols)
+            cols
         })
         .collect();
 
@@ -284,12 +350,5 @@ fn handle_table(
         cfg.bottom_border = "none".to_string();
     }
 
-    reporter.table_with_style(
-        &TableData {
-            title,
-            headers: parsed_headers,
-            rows: parsed_rows,
-        },
-        &cfg,
-    );
+    engine.render(&Table::new(title, &parsed_headers, &parsed_rows).with_style(cfg));
 }

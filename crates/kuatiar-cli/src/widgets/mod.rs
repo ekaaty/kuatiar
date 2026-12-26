@@ -1,35 +1,31 @@
-//! @file mod.rs
-//! @brief Reporter-agnostic terminal UI widgets implementing the `Widget` trait.
+//! @file widgets/mod.rs
+//! @brief The 12 semantic terminal widgets aligned 1:1 with `kuatiar.outputs.v1` DTOs.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
 mod alert;
-mod bar;
-mod blockquote;
-mod codebox;
-mod flux;
-mod json_dump;
+mod badge;
+mod code;
+mod flow;
 mod list;
-mod listitem;
-mod pill;
 mod progress;
-mod rule;
+mod property_list;
+mod quote;
+mod raw_data;
+mod status;
 mod table;
-mod textbox;
-mod title;
+mod text;
 
 pub use alert::{Alert, AlertKind};
-pub use bar::{Bar, BarDirection, BarOptions, BarStyle};
-pub use blockquote::Blockquote;
-pub use codebox::{CodeBox, CodeBoxOptions};
-pub use flux::Flux;
-pub use json_dump::JsonDump;
-pub use list::{List, ListKind};
-pub use listitem::{ListItem, ListMarker};
-pub use pill::Pill;
-pub use progress::{PercentPlacement, Progress, ProgressOptions};
-pub use rule::Rule;
-pub use table::{Table, TableData, TableRow, TableStyleConfig};
-pub use textbox::{TextBox, TextBoxOptions};
-pub use title::{Title, TitleOptions};
+pub use badge::Badge;
+pub use code::Code;
+pub use flow::Flow;
+pub use list::List;
+pub use progress::{PercentPlacement, Progress};
+pub use property_list::PropertyList;
+pub use quote::Quote;
+pub use raw_data::RawData;
+pub use status::Status;
+pub use table::{Table, TableStyleConfig};
+pub use text::Text;

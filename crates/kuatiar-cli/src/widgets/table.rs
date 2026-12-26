@@ -1,89 +1,94 @@
 //! @file widgets/table.rs
-//! @brief Multi-column dynamic `Table` widget and styling configuration.
+//! @brief Multi-column dynamic `Table` widget aligned 1:1 with `TableDTO` and column alignment.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, TableDTO};
+use kuatiar_protocols::SemanticToken;
 
-use crate::reporter::{Reporter, Widget};
-use crate::style::{strip_ansi, visible_width};
-use crate::widgets::rule::Rule;
-use crate::widgets::title::{Title, TitleOptions};
-
-#[derive(Debug, Clone)]
-pub struct TableRow(pub Vec<String>);
-
-impl TableRow {
-    #[must_use]
-    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
-        Self(vec![key.into(), value.into()])
-    }
-
-    #[must_use]
-    pub fn from_cols<I, S>(cols: I) -> Self
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
-    {
-        Self(cols.into_iter().map(Into::into).collect())
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct TableData {
-    pub title: String,
-    pub headers: Vec<String>,
-    pub rows: Vec<TableRow>,
-}
+use crate::engine::{Reporter, Widget};
+use crate::terminal::{strip_ansi, visible_width};
+use crate::widgets::text::{render_rule, Text};
 
 #[derive(Debug, Clone)]
 pub struct TableStyleConfig {
     pub title_level: isize,
-    pub title_color: String,
-    pub header_color: String,
+    pub title_token: SemanticToken,
+    pub header_token: SemanticToken,
     pub header_line: String,
-    pub border_color: String,
+    pub border_token: SemanticToken,
     pub top_border: String,
     pub bottom_border: String,
-    pub alignments: Vec<ColAlign>,
 }
 
 impl Default for TableStyleConfig {
     fn default() -> Self {
         Self {
             title_level: 2,
-            title_color: "title_1".to_string(),
-            header_color: "title_0".to_string(),
+            title_token: SemanticToken::Title1,
+            header_token: SemanticToken::Title0,
             header_line: "thin".to_string(),
-            border_color: "border".to_string(),
+            border_token: SemanticToken::Border,
             top_border: "strong".to_string(),
             bottom_border: "strong".to_string(),
-            alignments: Vec::new(),
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct Table<'a> {
-    pub data: &'a TableData,
+    pub title: &'a str,
+    pub headers: &'a [ColumnSpec],
+    pub rows: &'a [Vec<String>],
     pub style: TableStyleConfig,
 }
 
 impl<'a> Table<'a> {
     #[must_use]
-    pub fn new(data: &'a TableData, style: TableStyleConfig) -> Self {
-        Self { data, style }
+    pub fn new(title: &'a str, headers: &'a [ColumnSpec], rows: &'a [Vec<String>]) -> Self {
+        Self {
+            title,
+            headers,
+            rows,
+            style: TableStyleConfig::default(),
+        }
     }
 
-    fn emit_rule(reporter: &mut (impl Reporter + ?Sized), rich: bool, color: &str, style: &str) {
+    #[must_use]
+    pub fn from_dto(dto: &'a TableDTO) -> Self {
+        Self::from_parts(&dto.title, &dto.headers, &dto.rows)
+    }
+
+    #[must_use]
+    pub fn from_parts(title: &'a str, headers: &'a [ColumnSpec], rows: &'a [Vec<String>]) -> Self {
+        Self::new(title, headers, rows)
+    }
+
+    #[must_use]
+    pub fn with_style(mut self, style: TableStyleConfig) -> Self {
+        self.style = style;
+        self
+    }
+
+    #[must_use]
+    pub fn to_dto(&self) -> TableDTO {
+        TableDTO::new(self.title, self.headers.to_vec(), self.rows.to_vec())
+    }
+
+    fn emit_rule(
+        reporter: &mut (impl Reporter + ?Sized),
+        rich: bool,
+        token: SemanticToken,
+        style: &str,
+    ) {
         if style.is_empty() || style == "none" {
             return;
         }
         if rich {
-            Rule::new(1, Some(color), Some("solid"), Some(style)).render(reporter);
+            render_rule(reporter, 1, Some(token), Some("solid"), Some(style));
         } else {
-            Rule::new(1, None, None, Some(style)).render(reporter);
+            render_rule(reporter, 1, None, None, Some(style));
         }
     }
 
@@ -92,34 +97,33 @@ impl<'a> Table<'a> {
         let cfg = &self.style;
 
         if rich {
-            Self::emit_rule(reporter, true, &cfg.border_color, &cfg.top_border);
+            Self::emit_rule(reporter, true, cfg.border_token, &cfg.top_border);
         } else {
             reporter.write_stdout("");
         }
 
-        if self.data.headers.iter().any(|h| !h.is_empty()) {
+        if self.headers.iter().any(|h| !h.label.is_empty()) {
             let hdr_cells: Vec<String> = if rich {
-                self.data.headers.clone()
+                self.headers.iter().map(|h| h.label.clone()).collect()
             } else {
-                self.data
-                    .headers
+                self.headers
                     .iter()
-                    .map(|h| strip_ansi(h).to_uppercase())
+                    .map(|h| strip_ansi(&h.label).to_uppercase())
                     .collect()
             };
-            let line = format_cells(&hdr_cells, widths, &cfg.alignments, |cell| {
+            let line = format_cells(&hdr_cells, widths, self.headers, |cell| {
                 if !rich || cell.contains('\x1b') {
                     cell.to_string()
                 } else {
-                    reporter.bold(cell, &cfg.header_color)
+                    reporter.bold(cell, cfg.header_token.as_str())
                 }
             });
             reporter.write_stdout(&format!("    {line}"));
-            Self::emit_rule(reporter, rich, &cfg.border_color, &cfg.header_line);
+            Self::emit_rule(reporter, rich, cfg.border_token, &cfg.header_line);
         }
 
-        for row in &self.data.rows {
-            let line = format_cells(&row.0, widths, &cfg.alignments, |cell| {
+        for row in self.rows {
+            let line = format_cells(row, widths, self.headers, |cell| {
                 if !rich {
                     strip_ansi(cell)
                 } else if cell.contains('\x1b') {
@@ -131,7 +135,7 @@ impl<'a> Table<'a> {
             reporter.write_stdout(&format!("    {line}"));
         }
 
-        Self::emit_rule(reporter, rich, &cfg.border_color, &cfg.bottom_border);
+        Self::emit_rule(reporter, rich, cfg.border_token, &cfg.bottom_border);
         if rich {
             reporter.write_stdout("");
         }
@@ -141,61 +145,45 @@ impl<'a> Table<'a> {
 impl Widget for Table<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            let headers: Vec<ColumnSpec> = self
-                .data
-                .headers
-                .iter()
-                .enumerate()
-                .map(|(i, h)| ColumnSpec {
-                    label: h.clone(),
-                    align: self.style.alignments.get(i).copied().unwrap_or_default(),
-                })
-                .collect();
-            let rows: Vec<Vec<String>> = self.data.rows.iter().map(|r| r.0.clone()).collect();
-            reporter.emit_output(TableDTO::new(&self.data.title, headers, rows));
+            reporter.emit_output(self.to_dto());
             return;
         }
 
-        if self.data.rows.is_empty() && self.data.title.is_empty() {
+        if self.rows.is_empty() && self.title.is_empty() {
             return;
         }
 
-        if !self.data.title.is_empty() {
+        if !self.title.is_empty() {
             let lvl = self.style.title_level.max(1);
-            Title::new(
-                &self.data.title,
-                -lvl,
-                TitleOptions {
-                    color_token: Some(&self.style.title_color),
-                    ..Default::default()
-                },
-            )
-            .render(reporter);
+            Text::subtitle(self.title, -lvl)
+                .with_token(self.style.title_token)
+                .with_uppercase(true)
+                .render(reporter);
         }
 
-        let widths = compute_column_widths(self.data, reporter.terminal_width(1));
+        let widths = compute_column_widths(self.headers, self.rows, reporter.terminal_width(1));
         if !widths.is_empty() {
             self.render_rows(reporter, &widths);
         }
     }
 }
 
-fn compute_column_widths(data: &TableData, term_width: usize) -> Vec<usize> {
-    let cols = data
-        .rows
-        .iter()
-        .map(|r| r.0.len())
-        .fold(data.headers.len(), usize::max);
+fn compute_column_widths(
+    headers: &[ColumnSpec],
+    rows: &[Vec<String>],
+    term_width: usize,
+) -> Vec<usize> {
+    let cols = rows.iter().map(Vec::len).fold(headers.len(), usize::max);
     if cols == 0 {
         return Vec::new();
     }
 
     let mut max_w = vec![4usize; cols];
-    for (i, h) in data.headers.iter().enumerate() {
-        max_w[i] = max_w[i].max(visible_width(h));
+    for (i, h) in headers.iter().enumerate() {
+        max_w[i] = max_w[i].max(visible_width(&h.label));
     }
-    for row in &data.rows {
-        for (i, cell) in row.0.iter().enumerate() {
+    for row in rows {
+        for (i, cell) in row.iter().enumerate() {
             max_w[i] = max_w[i].max(visible_width(cell));
         }
     }
@@ -216,7 +204,7 @@ fn compute_column_widths(data: &TableData, term_width: usize) -> Vec<usize> {
 fn format_cells<F>(
     cells: &[String],
     widths: &[usize],
-    alignments: &[ColAlign],
+    headers: &[ColumnSpec],
     mut paint: F,
 ) -> String
 where
@@ -228,7 +216,7 @@ where
         .enumerate()
         .map(|(i, &w)| {
             let raw = cells.get(i).map(String::as_str).unwrap_or("");
-            let align = alignments.get(i).copied().unwrap_or(ColAlign::Left);
+            let align = headers.get(i).map_or(ColAlign::Left, |h| h.align);
             let pad = w.saturating_sub(visible_width(raw));
             let (left_pad, right_pad) = match align {
                 ColAlign::Left => (0, pad),

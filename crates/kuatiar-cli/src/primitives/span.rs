@@ -4,12 +4,12 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use crate::primitives::cell::{Cell, CellStyle};
-use crate::primitives::line::{Line, LineSource, LineStyle};
-use crate::style::visible_width;
-use crate::theme::Theme;
-
 use kuatiar_protocols::SemanticToken;
+
+use crate::primitives::cell::{Cell, CellStyle};
+use crate::primitives::row::{Row, RowSource, RowStyle};
+use crate::terminal::visible_width;
+use crate::theme::Theme;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SpanRole {
@@ -70,7 +70,6 @@ impl SpanStyle {
         Self { cell, role, pad }
     }
 
-    /// Creates a `SpanStyle` directly from a closed `SemanticToken`.
     #[must_use]
     pub fn from_token(token: SemanticToken) -> Self {
         Self::new(SpanRole::Token(token.as_str().to_string()))
@@ -92,7 +91,6 @@ impl Span {
         }
     }
 
-    /// Creates an inline `Span` styled with a closed `SemanticToken`.
     #[must_use]
     pub fn from_token(text: impl Into<String>, token: SemanticToken) -> Self {
         Self {
@@ -101,7 +99,6 @@ impl Span {
         }
     }
 
-    /// Creates a bold inline `Span` styled with a closed `SemanticToken`.
     #[must_use]
     pub fn bold_token(text: impl Into<String>, token: SemanticToken) -> Self {
         let mut span = Self::from_token(text, token);
@@ -126,9 +123,9 @@ impl Span {
         }
         let margin = " ".repeat(self.style.pad);
         let display = format!("{margin}{}{margin}", self.text);
-        Line::new(
-            LineSource::Text(&display, resolved_cell),
-            LineStyle::default(),
+        Row::new(
+            RowSource::Text(&display, resolved_cell),
+            RowStyle::default(),
         )
         .cells
     }
@@ -143,11 +140,7 @@ impl Span {
                 _ => self.text.clone(),
             };
         }
-        Line::new(
-            LineSource::Cells(self.to_cells(theme)),
-            LineStyle::default(),
-        )
-        .render(theme, true)
+        Row::new(RowSource::Cells(self.to_cells(theme)), RowStyle::default()).render(theme, true)
     }
 
     #[must_use]

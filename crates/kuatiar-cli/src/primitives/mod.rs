@@ -1,15 +1,15 @@
-//! @file mod.rs
-//! @brief Atomic and molecular terminal grid primitives independent of any reporter backend.
+//! @file primitives/mod.rs
+//! @brief Atomic and molecular terminal grid primitives (`Cell`, `Span`, `Row`, `Box`).
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
 mod cell;
-mod line;
+mod rbox;
+mod row;
 mod span;
-mod surface;
 
 pub use cell::{Cell, CellStyle};
-pub use line::{Line, LineSource, LineStyle, TextAlign};
+pub use rbox::{Box, BoxSource, BoxStyle};
+pub use row::{Row, RowSource, RowStyle, TextAlign};
 pub use span::{Span, SpanRole, SpanStyle};
-pub use surface::{Surface, SurfaceSource, SurfaceStyle};
