@@ -1,5 +1,5 @@
 //! @file tests/common/mod.rs
-//! @brief Shared headless test buffers and reporter builders for `kuatiar-cli` integration tests.
+//! @brief Shared headless test buffers and engine builders for `kuatiar-cli` integration tests.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -9,7 +9,7 @@
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
-use kuatiar_cli::ConsoleReporter;
+use kuatiar_cli::{ReportEngine, ReportOptions};
 
 #[derive(Clone, Default)]
 pub struct SharedBuffer(Arc<Mutex<Vec<u8>>>);
@@ -33,32 +33,38 @@ impl Write for SharedBuffer {
     }
 }
 
-pub fn plain_reporter(width: usize) -> (ConsoleReporter, SharedBuffer, SharedBuffer) {
+pub fn plain_engine(width: usize) -> (ReportEngine, SharedBuffer, SharedBuffer) {
     let out = SharedBuffer::default();
     let err = SharedBuffer::default();
-    let ui = ConsoleReporter::new()
-        .with_writers(out.clone(), err.clone())
-        .with_rich(false)
-        .with_width(width);
-    (ui, out, err)
+    let engine = ReportEngine::new(
+        ReportOptions::new()
+            .with_writers(out.clone(), err.clone())
+            .with_rich(false)
+            .with_width(width),
+    );
+    (engine, out, err)
 }
 
-pub fn rich_reporter(width: usize) -> (ConsoleReporter, SharedBuffer, SharedBuffer) {
+pub fn rich_engine(width: usize) -> (ReportEngine, SharedBuffer, SharedBuffer) {
     let out = SharedBuffer::default();
     let err = SharedBuffer::default();
-    let ui = ConsoleReporter::new()
-        .with_writers(out.clone(), err.clone())
-        .with_rich(true)
-        .with_width(width);
-    (ui, out, err)
+    let engine = ReportEngine::new(
+        ReportOptions::new()
+            .with_writers(out.clone(), err.clone())
+            .with_rich(true)
+            .with_width(width),
+    );
+    (engine, out, err)
 }
 
-pub fn json_reporter(width: usize) -> (ConsoleReporter, SharedBuffer, SharedBuffer) {
+pub fn json_engine(width: usize) -> (ReportEngine, SharedBuffer, SharedBuffer) {
     let out = SharedBuffer::default();
     let err = SharedBuffer::default();
-    let ui = ConsoleReporter::new()
-        .with_writers(out.clone(), err.clone())
-        .with_json(true)
-        .with_width(width);
-    (ui, out, err)
+    let engine = ReportEngine::new(
+        ReportOptions::new()
+            .with_writers(out.clone(), err.clone())
+            .with_json(true)
+            .with_width(width),
+    );
+    (engine, out, err)
 }

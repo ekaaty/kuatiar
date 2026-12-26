@@ -4,30 +4,28 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-pub mod colorscheme;
-mod defaults;
-mod options;
+pub mod config;
+mod engine;
 mod primitives;
-mod protocol;
-mod reporter;
-mod style;
-pub mod symbols;
-mod theme;
+pub mod terminal;
+pub mod theme;
 mod widgets;
 
+pub use config::KuatiarConfig;
+pub use engine::{
+    OutputDTO, OutputEnvelope, OutputMode, ReportEngine, ReportOptions, ReportProtocol, Reporter,
+    Widget, OUTPUT_SCHEMA, PROTOCOL_VERSION,
+};
 pub use primitives::{
-    Cell, CellStyle, Line, LineSource, LineStyle, Span, SpanRole, SpanStyle, Surface,
-    SurfaceSource, SurfaceStyle, TextAlign,
+    Box, BoxSource, BoxStyle, Cell, CellStyle, Row, RowSource, RowStyle, Span, SpanRole, SpanStyle,
+    TextAlign,
 };
-pub use protocol::{OutputDTO, OutputEnvelope, OutputMode, OUTPUT_SCHEMA, PROTOCOL_VERSION};
-pub use reporter::{ConsoleReporter, Reporter, Widget};
-pub use style::{
-    contrast_foreground, parse_style_expr, rgb_to_hex, strip_ansi, visible_width, wrap_visible,
+pub use terminal::{
+    contrast_foreground, is_light_hex, parse_style_expr, rgb_to_hex, strip_ansi, visible_width,
+    wrap_visible, PagerMode, PagerWriter, TerminalBackground,
 };
-pub use theme::{Theme, ThemeError, MAX_THEME_BYTES};
+pub use theme::{SymbolSet, Theme, ThemeError, MAX_THEME_BYTES};
 pub use widgets::{
-    Alert, AlertKind, Bar, BarDirection, BarOptions, BarStyle, Blockquote, CodeBox, CodeBoxOptions,
-    Flux, JsonDump, List, ListItem, ListKind, ListMarker, PercentPlacement, Pill, Progress,
-    ProgressOptions, Rule, Table, TableData, TableRow, TableStyleConfig, TextBox, TextBoxOptions,
-    Title, TitleOptions,
+    Alert, AlertKind, Badge, Code, Flow, List, PercentPlacement, Progress, PropertyList, Quote,
+    RawData, Status, Table, TableStyleConfig, Text,
 };

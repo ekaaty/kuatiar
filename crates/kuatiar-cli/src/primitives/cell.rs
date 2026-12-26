@@ -1,15 +1,14 @@
 //! @file primitives/cell.rs
-//! @brief Atomic terminal cell (`Cell`) and cell styling descriptor (`CellStyle`).
+//! @brief Atomic 1x1 terminal grid unit (`Cell`) and decoupled cell style (`CellStyle`).
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
+use kuatiar_protocols::SemanticToken;
 use owo_colors::{DynColors, Style};
 
-use crate::style::{contrast_foreground, parse_hex_rgb, visible_width};
+use crate::terminal::{contrast_foreground, parse_hex_rgb, visible_width};
 use crate::theme::Theme;
-
-use kuatiar_protocols::SemanticToken;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CellStyle {
@@ -45,6 +44,11 @@ impl CellStyle {
     }
 
     #[must_use]
+    pub fn from_token(token: SemanticToken, contrast_bg: bool) -> Self {
+        Self::new(token.as_str(), contrast_bg)
+    }
+
+    #[must_use]
     pub fn to_owo_style(&self, theme: &Theme) -> Style {
         let mut style = match &self.fg {
             Some(tok) => theme.resolve_style(tok),
@@ -72,12 +76,6 @@ impl CellStyle {
             }
         }
         style
-    }
-
-    /// Creates a `CellStyle` directly from a closed `SemanticToken`.
-    #[must_use]
-    pub fn from_token(token: SemanticToken, contrast_bg: bool) -> Self {
-        Self::new(token.as_str(), contrast_bg)
     }
 }
 

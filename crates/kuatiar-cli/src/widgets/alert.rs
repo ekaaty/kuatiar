@@ -1,5 +1,5 @@
 //! @file widgets/alert.rs
-//! @brief GitHub-Flavored Markdown semantic callout `Alert` composed atop `Surface`.
+//! @brief GitHub-Flavored Markdown semantic callout `Alert` aligned 1:1 with `AlertDTO`.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -7,30 +7,20 @@
 use kuatiar_protocols::outputs::v1::AlertDTO;
 pub use kuatiar_protocols::outputs::v1::AlertKind;
 
+use crate::engine::{Reporter, Widget};
 use crate::primitives::{
-    CellStyle, Line, LineSource, LineStyle, Span, SpanRole, Surface, SurfaceSource, SurfaceStyle,
+    Box, BoxSource, BoxStyle, CellStyle, Row, RowSource, RowStyle, Span, SpanRole,
 };
-use crate::reporter::{Reporter, Widget};
-use crate::style::wrap_visible;
-use crate::symbols::{
-    ALERT_CAUTION_ICON, ALERT_IMPORTANT_ICON, ALERT_NOTE_ICON, ALERT_TIP_ICON, ALERT_WARNING_ICON,
-};
-
-const fn alert_icon(kind: AlertKind) -> &'static str {
-    match kind {
-        AlertKind::Note => ALERT_NOTE_ICON,
-        AlertKind::Tip => ALERT_TIP_ICON,
-        AlertKind::Important => ALERT_IMPORTANT_ICON,
-        AlertKind::Warning => ALERT_WARNING_ICON,
-        AlertKind::Caution => ALERT_CAUTION_ICON,
-    }
-}
+use crate::terminal::wrap_visible;
 
 #[derive(Debug, Clone)]
 pub struct Alert<'a> {
     pub kind: AlertKind,
+    pub title: Option<&'a str>,
     pub text: &'a str,
     pub compact: bool,
+    pub stderr: bool,
+    pub level: usize,
 }
 
 impl<'a> Alert<'a> {
@@ -38,34 +28,95 @@ impl<'a> Alert<'a> {
     pub fn new(kind: AlertKind, text: &'a str, compact: bool) -> Self {
         Self {
             kind,
+            title: None,
             text,
             compact,
+            stderr: kind.defaults_to_stderr(),
+            level: 1,
         }
+    }
+
+    #[must_use]
+    pub fn from_dto(dto: &'a AlertDTO) -> Self {
+        Self::from_parts(
+            dto.kind,
+            dto.title.as_deref(),
+            &dto.text,
+            dto.compact,
+            dto.stderr,
+        )
+    }
+
+    #[must_use]
+    pub fn from_parts(
+        kind: AlertKind,
+        title: Option<&'a str>,
+        text: &'a str,
+        compact: bool,
+        stderr: bool,
+    ) -> Self {
+        Self {
+            kind,
+            title,
+            text,
+            compact,
+            stderr,
+            level: 1,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_title(mut self, title: &'a str) -> Self {
+        self.title = Some(title);
+        self
+    }
+
+    #[must_use]
+    pub fn to_dto(&self) -> AlertDTO {
+        let mut dto = AlertDTO::new(
+            self.kind,
+            self.title.map(ToString::to_string),
+            self.text,
+            self.compact,
+        );
+        dto.stderr = self.stderr;
+        dto
+    }
+
+    pub const fn with_level(mut self, level: usize) -> Self {
+        self.level = level;
+        self
     }
 }
 
 impl Widget for Alert<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if reporter.is_json() {
-            reporter.emit_output(AlertDTO::new(self.kind, None, self.text, self.compact));
+            reporter.emit_output(self.to_dto());
             return;
         }
 
         let sem_token = self.kind.token();
-        let fallback_width = reporter.terminal_width(1);
-        let style = SurfaceStyle::callout(sem_token, 0.16, 1);
+        let fallback_width = reporter.terminal_width(self.level);
+        let style = BoxStyle::callout(sem_token, 0.16, self.level);
+        let theme = reporter.theme();
+
+        let title_str = self
+            .title
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| self.kind.label());
 
         let header_label = if reporter.is_rich() {
-            format!("{} {}", alert_icon(self.kind), self.kind.label())
+            format!("{} {title_str}", theme.symbols.alert(self.kind))
         } else {
-            format!("[{}]", self.kind.label())
+            format!("[{title_str}]")
         };
         let header_span = Span::bold_token(header_label, sem_token);
 
         let inner_w = style.inner_width(fallback_width);
-        let theme = reporter.theme();
-        let mut lines = Vec::with_capacity(style.pad_top + style.pad_bottom + 4);
-        lines.extend(std::iter::repeat_n(Line::default(), style.pad_top));
+        let mut rows = Vec::with_capacity(style.pad_top + style.pad_bottom + 4);
+        rows.extend(std::iter::repeat_n(Row::default(), style.pad_top));
 
         if self.compact {
             let prefix = format!("{} ", header_span.text);
@@ -77,33 +128,33 @@ impl Widget for Alert<'_> {
                         header_span.clone(),
                         Span::new(format!(" {body_rest}"), SpanRole::Plain),
                     ];
-                    lines.push(Line::new(
-                        LineSource::Spans(&spans, theme),
-                        LineStyle::default(),
+                    rows.push(Row::new(
+                        RowSource::Spans(&spans, theme),
+                        RowStyle::default(),
                     ));
                 } else {
-                    lines.push(Line::new(
-                        LineSource::Text(&raw, CellStyle::default()),
-                        LineStyle::default(),
+                    rows.push(Row::new(
+                        RowSource::Text(&raw, CellStyle::default()),
+                        RowStyle::default(),
                     ));
                 }
             }
         } else {
-            lines.push(Line::new(
-                LineSource::Spans(&[header_span], theme),
-                LineStyle::default(),
+            rows.push(Row::new(
+                RowSource::Spans(&[header_span], theme),
+                RowStyle::default(),
             ));
-            lines.push(Line::default());
+            rows.push(Row::default());
             for raw in wrap_visible(self.text, inner_w) {
-                lines.push(Line::new(
-                    LineSource::Text(&raw, CellStyle::default()),
-                    LineStyle::default(),
+                rows.push(Row::new(
+                    RowSource::Text(&raw, CellStyle::default()),
+                    RowStyle::default(),
                 ));
             }
         }
 
-        lines.extend(std::iter::repeat_n(Line::default(), style.pad_bottom));
+        rows.extend(std::iter::repeat_n(Row::default(), style.pad_bottom));
 
-        Surface::new(SurfaceSource::Lines(lines), style).render_to(reporter, fallback_width);
+        Box::new(BoxSource::Rows(rows), style).render_to(reporter, fallback_width);
     }
 }

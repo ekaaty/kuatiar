@@ -1,55 +1,127 @@
-//! @file list.rs
-//! @brief Container `List` widget composing `ListItem` elements.
+//! @file widgets/list.rs
+//! @brief Ordered and unordered `List` widget aligned 1:1 with `ListDTO`.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use crate::reporter::{Reporter, Widget};
-use crate::widgets::listitem::{ListItem, ListMarker};
+use kuatiar_protocols::outputs::v1::{ListDTO, ListEntry};
+use kuatiar_protocols::SemanticToken;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ListKind {
-    #[default]
-    Unordered,
-    Ordered,
-}
+use crate::engine::{Reporter, Widget};
+use crate::primitives::{Row, RowSource, RowStyle, Span};
+use crate::theme::symbols::MISC_NONE;
 
 #[derive(Debug, Clone)]
 pub struct List<'a> {
-    pub items: &'a [&'a str],
-    pub kind: ListKind,
+    pub ordered: bool,
+    pub items: &'a [ListEntry],
     pub level: usize,
-    pub custom_symbol: Option<&'a str>,
+    pub symbol: Option<&'a str>,
 }
 
 impl<'a> List<'a> {
     #[must_use]
-    pub fn new(
-        items: &'a [&'a str],
-        kind: ListKind,
+    pub fn unordered(items: &'a [ListEntry], level: usize) -> Self {
+        Self {
+            ordered: false,
+            items,
+            level,
+            symbol: None,
+        }
+    }
+
+    #[must_use]
+    pub fn ordered(items: &'a [ListEntry], level: usize) -> Self {
+        Self {
+            ordered: true,
+            items,
+            level,
+            symbol: None,
+        }
+    }
+
+    #[must_use]
+    pub fn from_dto(dto: &'a ListDTO) -> Self {
+        Self::from_parts(dto.ordered, &dto.items, dto.level, dto.symbol.as_deref())
+    }
+
+    #[must_use]
+    pub fn from_parts(
+        ordered: bool,
+        items: &'a [ListEntry],
         level: usize,
-        custom_symbol: Option<&'a str>,
+        symbol: Option<&'a str>,
     ) -> Self {
         Self {
+            ordered,
             items,
-            kind,
             level,
-            custom_symbol,
+            symbol,
         }
+    }
+
+    #[must_use]
+    pub const fn with_symbol(mut self, symbol: Option<&'a str>) -> Self {
+        self.symbol = symbol;
+        self
+    }
+
+    #[must_use]
+    pub fn to_dto(&self) -> ListDTO {
+        let mut dto = if self.ordered {
+            ListDTO::ordered(self.items.to_vec(), self.level)
+        } else {
+            ListDTO::unordered(self.items.to_vec(), self.level)
+        };
+        dto.symbol = self.symbol.map(ToString::to_string);
+        dto
     }
 }
 
 impl Widget for List<'_> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
-        for (idx, text) in self.items.iter().enumerate() {
-            let marker = match self.kind {
-                ListKind::Unordered => ListMarker::Bullet {
-                    nested: false,
-                    custom: self.custom_symbol,
-                },
-                ListKind::Ordered => ListMarker::Ordered(idx + 1),
+        if reporter.is_json() {
+            reporter.emit_output(self.to_dto());
+            return;
+        }
+
+        let is_rich = reporter.is_rich();
+
+        for (idx, entry) in self.items.iter().enumerate() {
+            let target_level = if !self.ordered && entry.nested {
+                self.level + 1
+            } else {
+                self.level
             };
-            ListItem::new(text, self.level, marker).render(reporter);
+
+            let marker = if self.ordered {
+                format!("{}.", idx + 1)
+            } else {
+                self.symbol
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| reporter.theme().symbols.bullet(target_level))
+                    .to_string()
+            };
+
+            if marker == MISC_NONE {
+                reporter.write_stdout(&format!("{} {}", "  ".repeat(target_level), entry.text));
+                continue;
+            }
+
+            let tok = entry.token.unwrap_or(SemanticToken::Gray);
+            let marker_span = Span::bold_token(&marker, tok);
+            let msg_span = Span::from_token(format!(" {}", entry.text), tok);
+
+            let rendered = Row::new(
+                RowSource::Spans(&[marker_span, msg_span], reporter.theme()),
+                RowStyle {
+                    indent: target_level,
+                    ..Default::default()
+                },
+            )
+            .render(reporter.theme(), is_rich);
+
+            reporter.write_stdout(&rendered);
         }
     }
 }
