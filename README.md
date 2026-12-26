@@ -1,139 +1,211 @@
 # Kuatiar
 
-Semantic CLI rendering engine, native executable, and multi-language terminal interface abstractor, written in Rust.
+**Semantic UI protocol and streaming rendering engine for CLI, TUI, and GUI applications.**
 
-## Features
+Kuatiar decouples presentation intent from rendering backends. Applications, build systems, and shell scripts emit semantic widgets or versioned JSONL events (`kuatiar.outputs.v1`), while `kuatiar` renders them consistently across TrueColor ANSI terminals, CI/plain logs, external pagers, or desktop frontends.
 
-- **Atomic Grid Primitives & Decoupled Styles:** Bottom-up terminal rendering model (`Cell`, `Span`, `Line`, `Surface`) paired with decoupled style descriptors (`CellStyle`, `SpanStyle`, `LineStyle`, `SurfaceStyle`) and backend-agnostic `Reporter` / `Widget` traits.
-- **Rich Widget Library:** Includes hierarchical `Title`s (`❱❱❱` to `›`), horizontal `Rule`s, ordered/unordered `List`s, status routing, contrasting `Pill` badges, `Flux` workflow diagrams, threshold `Progress` bars, `TextBox`, `Blockquote`, syntax-labeled `CodeBox`, GitHub-Flavored Markdown `Alert`s, dynamic N-column `Table`s, and `JsonDump`.
-- **Semantic Status Engine:** Standardized output markers (`info`, `notice`, `hint`, `success`, `warning`, `error`, `critical`, `debug`) with automatic `stdout`/`stderr` routing.
-- **Unified KDE/Konsole `.colors` Theme System:** Native support for KDE/Qt `.colors` (with optional `[Kuatiar:Styles]` modifiers) and Konsole `.colorscheme` files, compiled into `~/.config/kuatiar/themerc` via `kuatiar theme load`.
-- **Rich, Plain & JSONL Modes:** Renders TrueColor terminal layouts powered by `owo-colors`, degrades cleanly to plain text in non-TTY/CI environments, and emits versioned `kuatiar.v1` JSONL streams for GUI frontends.
-- **Universal Shell & Build Integration:** Ships the native `kuatiar` binary alongside drop-in modules for POSIX `sh`/`bash` (`kuatiar.sh`), GNU Make (`kuatiar.mk`), and CMake (`Kuatiar.cmake`).
+---
 
-## Build & Installation
+## Architecture (`v0.10.0`)
 
-This project targets **Rust 1.75+ (Edition 2021)** and uses Cargo, GNU Make, and [**REUSE**](https://reuse.software) for license compliance.
+Kuatiar is organized as a three-crate Rust workspace backed by hardened multi-language wrappers:
 
-### 1. Clone and Run Quality Gates
+- **`kuatiar-protocols`** (`crates/kuatiar-protocols`): Pure bidirectional JSONL wire contracts (`kuatiar.outputs.v1` and `kuatiar.actions.v1`) with a closed `SemanticToken` vocabulary and zero ANSI or backend rendering dependencies.
+- **`kuatiar-cli`** (`crates/kuatiar-cli`): Terminal rendering engine (`ReportEngine`, `ReportOptions`, `ReportProtocol`), 12 DTO-aligned widgets, external pager integration (`PagerWriter`), and XDG/KDE theme management.
+- **`kuatiar`** (`crates/kuatiar`): Native CLI binary and continuous `--pipe` JSONL renderer installed to `$PREFIX/bin/kuatiar`.
+- **Multi-Language Wrappers** (`helpers/`): Drop-in `kuatiar.sh` (POSIX `sh` & Bash with persistent anonymous FD `--pipe` sessions), `kuatiar.mk` (GNU Make), and `Kuatiar.cmake` (CMake).
+
+---
+
+## Key Features
+
+- **12 DTO-Aligned Semantic Widgets:**
+  - `Text` (`title`, `subtitle`, `rule`, `body`, `caption`, `boxed`)
+  - `Quote` (vertical left accent bar with optional citation)
+  - `Code` (tinted container with language header tag and optional line numbers)
+  - `Badge` (icon-prefixed `badge` and text `label` pills with WCAG contrast)
+  - `Status` (severity routing: `error` and `critical` route automatically to `stderr`)
+  - `Alert` (GitHub-Flavored Markdown callouts: `note`, `tip`, `important`, `warning`, `caution`)
+  - `Progress` (linear progress bars with `before`/`after`/`hidden` placement and `ProgressRole::Capacity` gauges)
+  - `PropertyList` (aligned key-value telemetry pairs)
+  - `List` (ordered and unordered hierarchical lists with configurable glyph levels)
+  - `Table` (ANSI-aware dynamic column width calculation, alignment, and border styles)
+  - `Flow` (horizontal workflow diagrams with directional arrows)
+  - `RawData` (pretty-printed JSON with semantic token syntax highlighting)
+- **Unified `.theme` & KDE Plasma Support:**
+  - Resolves native `.theme` files (`[General]`, `[Colors]`, `[Styles]`, `[Symbols]`) and imports KDE Plasma `.colors` / `.colorscheme` schemes into `~/.local/share/kuatiar/themes/`, storing the active theme in `~/.config/kuatiar/kuatiar.ini`.
+- **Adaptive Contrast & Graceful Degradation:**
+  - Computes WCAG 2.1 foreground contrast automatically, detects light/dark terminal polarity non-blockingly via `COLORFGBG`, honors `NO_COLOR`, and degrades cleanly to plain text in non-TTY/CI environments.
+
+---
+
+## Installation
+
+### From Source (Cargo + GNU Make)
 
 ```bash
-git clone https://github.com/ekaaty/kuatiar.git
+export REPOSITORY="ekaaty/kuatiar"
+git clone "https://github.com/${REPOSITORY}.git"
 cd kuatiar
-
-# Run formatting, clippy (-D warnings), and headless test suite
-make check
-
-# Compile release binary (`target/release/kuatiar`)
 make build
-
-# Run interactive visual showcase (add --plain for headless preview)
-make showcase
-
-# Audit REUSE & SPDX license compliance
-reuse lint
+sudo make install PREFIX=/usr/local
 ```
 
-### 2. System-Wide FHS Installation
+### Installed FHS Layout
 
-```bash
-sudo make install PREFIX=/usr
-```
+| Component | Default Path |
+| :--- | :--- |
+| CLI Binary | `$PREFIX/bin/kuatiar` |
+| Shell Wrapper | `$PREFIX/share/kuatiar/shell/kuatiar.sh` |
+| GNU Make Helper | `$PREFIX/include/kuatiar/make/kuatiar.mk` |
+| CMake Module | `$PREFIX/share/cmake/Kuatiar/Kuatiar.cmake` |
+| Manual Page | `$PREFIX/share/man/man1/kuatiar.1` |
 
-Installed layout:
-- Kuatiar executable: `/usr/bin/kuatiar`
-- Shell & Bash module: `/usr/share/kuatiar/shell/kuatiar.sh`
-- GNU & Make module: `/usr/include/kuatiar/make/kuatiar.mk`
-- CMake package module: `/usr/share/cmake/Kuatiar/Kuatiar.cmake`
+---
 
 ## Quick Start
 
-### Rust Library
+### 1. CLI Commands
+
+```bash
+# Section hierarchy & secondary microcopy
+kuatiar title -l 0 "Release Pipeline"
+kuatiar caption -l 1 "Target cluster: production-eu1"
+
+# Operational status (errors & critical route to stderr automatically)
+kuatiar status -t info "Running pre-flight checks..."
+kuatiar status -t success "Cluster health verified"
+
+# Capacity gauges & percentage progress bars
+kuatiar gauge 72 100 -L "Root Volume"
+kuatiar progress 85 -L "Artifact Sync" --soft 70 --hard 90
+
+# Multi-column tables, callouts, code blocks & quotes
+kuatiar table --title "Services" -H "Unit,State,Memory" \
+  -r "api.service|active|128 MiB" \
+  -r "worker.service|active|256 MiB"
+
+kuatiar alert -t tip -T "Deployment Ready" -c "All smoke checks passed."
+kuatiar code --lang bash -n "kuatiar --pager auto table -H 'Key,Val' -r 'env=prod'"
+kuatiar quote -c "Edsger W. Dijkstra" "Simplicity is prerequisite for reliability."
+```
+
+### 2. Theme Management
+
+```bash
+# List native Kuatiar and importable KDE Plasma themes
+kuatiar theme list
+
+# Import/activate a theme in ~/.local/share/kuatiar/themes/ and ~/.config/kuatiar/kuatiar.ini
+kuatiar theme load BreezeDark
+
+# Temporary single-command override
+kuatiar -T BreezeLight title -l 0 "Light Preview"
+```
+
+### 3. Bidirectional JSONL Streaming (`--pipe`)
+
+```bash
+# Emit structured kuatiar.outputs.v1 events and render them in real time
+KUATIAR_OUTPUT=json kuatiar badge -t success "READY" | kuatiar --pipe
+```
+
+### 4. Shell & Bash Integration (`kuatiar.sh`)
+
+```bash
+. /usr/local/share/kuatiar/shell/kuatiar.sh
+
+# Open a persistent anonymous FD connected to a single `kuatiar --pipe` process
+kuatiar.begin
+kuatiar.title -l 0 "Deployment"
+kuatiar.caption "Streaming via FD ${KUATIAR_FD}"
+kuatiar.info "Uploading release bundle..."
+kuatiar.gauge 64 100 -L "Storage"
+kuatiar.success "Deployment finished"
+kuatiar.end
+```
+
+### 5. GNU Make Integration (`kuatiar.mk`)
+
+```makefile
+include /usr/local/include/kuatiar/make/kuatiar.mk
+
+deploy:
+	@$(call __title,Project Build,0)
+	@$(call __caption,Compiling release targets,1)
+	@$(call __info,Running quality gates...,1)
+	@$(call __progress,100,Build,success)
+	@$(call __success,Build complete,1)
+```
+
+### 6. CMake Integration (`Kuatiar.cmake`)
+
+```cmake
+list(APPEND CMAKE_MODULE_PATH "/usr/local/share/cmake/Kuatiar")
+include(Kuatiar)
+
+__title("Configure Project" LEVEL 0 WITH_RULE)
+__caption("Resolving system dependencies" LEVEL 1)
+__info("Checking toolchain..." LEVEL 1)
+__gauge(50 MAX 100 LABEL "Cache")
+__success("Configuration complete" LEVEL 1)
+```
+
+### 7. Rust Library (`kuatiar-cli`)
 
 ```rust
-use kuatiar_cli::{
-    Alert, AlertKind, ConsoleReporter, Progress, ProgressOptions, TableData, TableRow, Theme,
-};
+use kuatiar_cli::{Alert, AlertKind, ReportEngine, ReportOptions, Status, Text, Widget};
+use kuatiar_protocols::outputs::v1::StatusKind;
 
 fn main() {
-    let mut ui = ConsoleReporter::new().with_theme(Theme::default_theme());
-
-    ui.title("System Check", 0);
-    ui.status("info", "Loading configuration...", 1);
-    ui.item("Theme engine initialized", 1, false, None);
-    ui.flux_diagram(&["Discover", "Validate", "Build", "Deploy"], "Pipeline:");
-    ui.render(&Progress::new(
-        85.0,
-        ProgressOptions {
-            label: Some("Disk"),
-            soft_threshold: Some(70.0),
-            hard_threshold: Some(90.0),
-            ..Default::default()
-        },
-    ));
-    ui.render(&Alert::new(
-        AlertKind::Tip,
-        "Set KUATIAR_OUTPUT=json to emit structured JSONL events.",
-        /* compact */ true,
-    ));
-    ui.table(&TableData {
-        title: "Summary".to_string(),
-        headers: vec!["Component".to_string(), "Status".to_string()],
-        rows: vec![TableRow::new("Engine", "Ready")],
-    });
-    ui.status("success", "All checks passed.", 1);
+    let mut ui = ReportEngine::new(ReportOptions::new());
+    Text::title("Service Report", 0).render(&mut ui);
+    Text::caption("Generated by kuatiar-cli", 1).render(&mut ui);
+    Status::new(StatusKind::Success, "All subsystems operational", 1).render(&mut ui);
+    Alert::new(AlertKind::Note, "Zero warnings detected.", true).render(&mut ui);
 }
 ```
 
-### Theme Management CLI
+---
+
+## Environment Variables
+
+| Variable | Description | Default |
+| :--- | :--- | :--- |
+| `KUATIAR_THEME` | Default theme name or `.theme`/`.colors` path | Active theme in `~/.config/kuatiar/kuatiar.ini` |
+| `KUATIAR_OUTPUT` | Output mode (`auto`, `rich`, `plain`, `json`) | `auto` |
+| `KUATIAR_PAGER` | External pager mode (`never`, `auto`, `always`) | `never` |
+| `KUATIAR_PAGER_CMD` | Custom pager executable and flags | `$PAGER` or `less -FRX` |
+| `NO_COLOR` | Disables ANSI sequences in `auto` mode | Unset |
+| `COLORFGBG` | Terminal background polarity hint (`dark` vs `light`) | Detected from environment |
+
+---
+
+## Development & Quality Gates
 
 ```bash
-# List available `.colors` and `.colorscheme` palettes
-kuatiar theme list
+# Run formatting, Clippy (-D warnings), ShellCheck, and REUSE license audit
+make lint
 
-# Compile and persist a theme into ~/.config/kuatiar/themerc
-kuatiar theme load OneDark
+# Run all linters, Rust workspace tests, and Shell/Make/CMake integration suites
+make check
 
-# Temporary per-command theme or output mode override
-KUATIAR_THEME=BreezeDark make showcase
-KUATIAR_OUTPUT=json kuatiar status -t info "Structured event"
+# Run the interactive visual dashboard showcase
+make showcase
 ```
 
-### Shell, GNU Make & CMake Integration
+---
 
-- **Shell (`sh` / `bash`):**
-  ```sh
-  . /usr/share/kuatiar/shell/kuatiar.sh
+## Documentation & Policies
 
-  title -l 0 "Deployment"
-  info -l 1 "Deploying service 'foobar'"
-  success -l 1 "Service ready."
-  ```
-- **GNU Make (`Makefile`):**
-  ```makefile
-  include kuatiar/kuatiar.mk
+- **Manual Page:** `man 1 kuatiar` ([`man/kuatiar.1`](man/kuatiar.1))
+- **Security Policy & CWE Metrics:** [`SECURITY.md`](SECURITY.md)
+- **Privacy Policy:** [`PRIVACY.md`](PRIVACY.md)
+- **Repository:** `https://github.com/ekaaty/kuatiar`
 
-  all:
-      @$(call __title,Building Project,0)
-      @$(call __status,success,Done.,1)
-  ```
-- **CMake (`CMakeLists.txt`):**
-  ```cmake
-  find_package(Kuatiar REQUIRED)
-
-  __title("Configuring Project" LEVEL 0)
-  __status("info" "Build type: ${CMAKE_BUILD_TYPE}" LEVEL 1)
-  ```
-
-## Native Implementations in Other Languages
-
-Looking for native libraries without spawning the CLI helper binary? Dedicated implementations sharing the same semantic hierarchy and theme model are also available:
-
-- **Go:** [ekaaty/kuatiar-go](https://github.com/ekaaty/kuatiar-go "ekaaty kuatiar-go GitHub") — Native Go rendering engine powered by Lip Gloss.
-- **Python:** [ekaaty/kuatiar-py](https://github.com/ekaaty/kuatiar-py "ekaaty kuatiar-py GitHub") — Native Python rendering engine with Rich and headless fallback support.
-
+---
 
 ## License
 
-- **Source Code, Scripts, Build Definitions & Themes:** Licensed under **Apache-2.0** or **MIT** (see `LICENSES/Apache-2.0.txt` and `LICENSES/MIT.txt`).
-- **Documentation & Governance Guides:** Licensed under **CC-BY-4.0** (see `LICENSES/CC-BY-4.0.txt`).
+- **Source code, build scripts, and wrappers:** `Apache-2.0` (`LICENSES/Apache-2.0.txt`)
+- **Documentation and manual pages:** `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`)
