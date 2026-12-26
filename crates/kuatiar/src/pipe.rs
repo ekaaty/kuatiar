@@ -6,11 +6,12 @@
 
 use std::io::{self, BufRead, Read};
 
-use kuatiar_cli::{ConsoleReporter, OutputEnvelope, OUTPUT_SCHEMA};
+use kuatiar_cli::{ReportEngine, ReportProtocol, Status};
+use kuatiar_protocols::outputs::v1::StatusKind;
 
 const MAX_PIPE_EVENT_BYTES: u64 = 65_536;
 
-pub fn run_pipe(reporter: &mut ConsoleReporter) {
+pub fn run_pipe(engine: &mut ReportEngine) {
     let stdin = io::stdin();
     let mut locked = stdin.lock();
     let mut buf = Vec::new();
@@ -27,7 +28,11 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
             break;
         }
         if buf.len() as u64 > MAX_PIPE_EVENT_BYTES {
-            reporter.status("error", "Pipe event exceeded 64 KiB limit", 1);
+            engine.render(&Status::new(
+                StatusKind::Error,
+                "Pipe event exceeded 64 KiB limit",
+                1,
+            ));
             let mut discard = Vec::new();
             while let Ok(read) = locked.read_until(b'\n', &mut discard) {
                 if read == 0 || discard.ends_with(b"\n") {
@@ -44,20 +49,13 @@ pub fn run_pipe(reporter: &mut ConsoleReporter) {
             continue;
         }
 
-        match serde_json::from_str::<OutputEnvelope>(trimmed) {
-            Ok(env) if env.schema == OUTPUT_SCHEMA => {
-                reporter.render_envelope(&env);
-            }
-            Ok(env) => {
-                reporter.status(
-                    "error",
-                    &format!("Unsupported pipe protocol schema: {}", env.schema),
-                    1,
-                );
+        match ReportProtocol::ingest_line(engine, trimmed) {
+            Ok(_) => {}
+            Err(err) if err.starts_with("Unsupported pipe protocol schema") => {
+                engine.render(&Status::new(StatusKind::Error, &err, 1));
             }
             Err(_) => {
-                // Graceful plain-text fallback for non-JSON lines on stdin
-                reporter.status("info", trimmed, 1);
+                engine.render(&Status::new(StatusKind::Info, trimmed, 1));
             }
         }
     }

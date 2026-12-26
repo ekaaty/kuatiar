@@ -14,10 +14,10 @@ use clap::Parser;
 
 fn main() {
     let args = cli::Cli::parse();
-    let mut reporter = cli::build_reporter(&args);
+    let mut engine = cli::build_engine(&args);
 
     if args.pipe {
-        pipe::run_pipe(&mut reporter);
+        pipe::run_pipe(&mut engine);
         return;
     }
 
@@ -26,5 +26,5 @@ fn main() {
         process::exit(2);
     };
 
-    commands::dispatch(&mut reporter, cmd);
+    commands::dispatch(&mut engine, cmd);
 }

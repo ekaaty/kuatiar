@@ -1,130 +1,499 @@
 .\" SPDX-FileCopyrightText: 2026 Christian Tosta
 .\" SPDX-License-Identifier: CC-BY-4.0
-.TH KUATIAR 1 "December 2026" "kuatiar 0.9.90" "User Commands"
+.TH KUATIAR 1 "December 2026" "Kuatiar 0.10.0" "User Commands"
 .SH NAME
-kuatiar \- semantic CLI rendering helper and multi-language terminal UI abstractor
+kuatiar \- semantic UI protocol and terminal rendering engine for Shell, Make, and CMake
 .SH SYNOPSIS
 .B kuatiar
-[\fIOPTIONS\fR]
-\fICOMMAND\fR
-[\fIARGS\fR...]
+.RI [ GLOBAL_OPTIONS ]
+.I COMMAND
+.RI [ COMMAND_OPTIONS ]
+.RI [ ARGS... ]
 .br
 .B kuatiar
-[\fIOPTIONS\fR]
+.RI [ GLOBAL_OPTIONS ]
 .B \-\-pipe
 .SH DESCRIPTION
 .B kuatiar
-is a native semantic terminal rendering engine designed for POSIX Shell, Bash, GNU Make, CMake, and polyglot automation pipelines. It renders TrueColor layouts using KDE/Qt \fI.colors\fR and Konsole \fI.colorscheme\fR palettes, degrades cleanly to plain text in non-TTY or \fBNO_COLOR\fR environments, routes diagnostics across \fIstdout\fR and \fIstderr\fR, and emits versioned \fBkuatiar.v1\fR JSONL event streams.
+is a cross-language semantic terminal rendering engine and bidirectional JSONL UI protocol consumer written in Rust.
+It provides hierarchical titles, secondary microcopy captions, horizontal rules, operational status routing, ordered/unordered lists, contrasting pill badges, thin linear progress bars, capacity gauges, horizontal workflow diagrams, syntax-labeled fenced code blocks, vertical-accent blockquotes, GitHub-Flavored Markdown callout alerts, dynamic multi-column tables, and syntax-highlighted JSON output.
+.PP
+In interactive TrueColor terminals,
+.B kuatiar
+renders styled ANSI output with automatic WCAG foreground contrast and terminal background polarity adaptation.
+In non-TTY/CI environments or when
+.B NO_COLOR
+is set, it degrades cleanly to plain text.
+When invoked with
+.B \-\-output json
+(or
+.BR KUATIAR_OUTPUT=json ),
+it emits versioned
+.I kuatiar.outputs.v1
+JSONL events suitable for desktop/GUI frontends or streaming back into
+.BR "kuatiar \-\-pipe" .
 .SH GLOBAL OPTIONS
 .TP
 .BR \-T ", " \-\-theme " " \fITHEME\fR
-Temporary theme override by name or explicit file path (\fI.colors\fR or \fI.colorscheme\fR). Overrides \fBKUATIAR_THEME\fR.
+Temporarily override the active color and symbol theme for a single invocation.
+Accepts a native Kuatiar theme name, an importable KDE Plasma color scheme name, or a direct filesystem path to a
+.I .theme
+or
+.I .colors
+file.
+Defaults to the
+.B KUATIAR_THEME
+environment variable or the active theme configured in
+.IR ~/.config/kuatiar/kuatiar.ini .
 .TP
 .BR \-o ", " \-\-output " " \fIMODE\fR
-Select output mode: \fBauto\fR, \fBrich\fR, \fBplain\fR, or \fBjson\fR (default: \fBauto\fR). Overrides \fBKUATIAR_OUTPUT\fR.
+Select the rendering output mode.
+Valid values are
+.B auto
+(default; uses TrueColor ANSI when stdout is a TTY and
+.B NO_COLOR
+is unset),
+.B rich
+(alias:
+.BR ansi ),
+.B plain
+(alias:
+.BR text ),
+and
+.B json
+(aliases:
+.BR jsonl ", " gui ).
+Defaults to
+.B KUATIAR_OUTPUT
+or
+.BR auto .
+.TP
+.BR \-\-pager " " \fIMODE\fR
+Control external pager integration
+.RI ( less\ \-FRX
+by default) when stdout is an interactive TTY and output exceeds terminal height.
+Valid values are
+.B never
+(default),
+.BR auto ,
+and
+.BR always .
+Automatically disabled in
+.B \-\-pipe
+and
+.B \-\-output json
+modes.
+Defaults to
+.B KUATIAR_PAGER
+or
+.BR never .
 .TP
 .BR \-w ", " \-\-width " " \fICOLUMNS\fR
-Override detected terminal column width.
+Override the detected terminal width in columns.
 .TP
 .B \-\-pipe
-Read newline-delimited JSON (\fBJSONL\fR) rendering events continuously from \fIstdin\fR (capped at 64 KiB per event).
+Read
+.I kuatiar.outputs.v1
+JSONL events continuously from standard input (up to 64 KiB per line) and render them onto the terminal in real time.
+Malformed non-JSON lines fall back to informational status messages;
+.B state
+events are ignored visually.
 .TP
 .BR \-h ", " \-\-help
-Display command or subcommand usage help and exit.
+Display help information and exit.
 .TP
 .BR \-V ", " \-\-version
 Display version information and exit.
 .SH COMMANDS
+.SS Theme Management
 .TP
 .B theme list
-List available built-in, user, and system-wide \fI.colors\fR and \fI.colorscheme\fR palettes.
+List all available native Kuatiar themes (from user and system XDG data directories) and importable KDE Plasma
+.I .colors
+schemes, marking the currently active theme.
 .TP
 .BI "theme load " NAME
-Compile \fINAME\fR and persist it to \fI~/.config/kuatiar/themerc\fR.
+Resolve
+.IR NAME ,
+import and save it as a unified
+.I .theme
+file (preserving active
+.B [Symbols]
+definitions) into
+.IR ~/.local/share/kuatiar/themes/ ,
+and set it as the active theme in
+.IR ~/.config/kuatiar/kuatiar.ini .
+.SS Typography & Text
 .TP
-\fBcolor\fR [\fB\-t\fR \fITOKEN\fR] [\fB\-b\fR] [\fB\-n\fR] [\fITEXT\fR...]
-Render text styled with a semantic theme token (\fBdefault\fR, \fBinfo\fR, \fBsuccess\fR, \fBwarning\fR, \fBerror\fR, \fBdebug\fR, \fBtitle_0\fR..\fBtitle_5\fR, \fBmuted\fR, etc.). Use \fB\-b\fR for bold and \fB\-n\fR to omit the trailing newline.
+.BI "title " [OPTIONS]\ [TEXT]...
+Render a hierarchical section title (with an underline rule) or an unruled subtitle.
+.RS
 .TP
-\fBtitle\fR [\fB\-l\fR \fILEVEL\fR] [\fB\-c\fR \fICOLOR\fR] [\fB\-\-no\-rule\-after\fR] [\fITEXT\fR...]
-Render a hierarchical section title at level \fB0\fR..\fB5\fR (\fB❱❱❱\fR down to \fB›\fR).
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Hierarchy depth from
+.B 0
+(root banner) to
+.B 5
+(default:
+.BR 0 ).
 .TP
-\fBstatus\fR [\fB\-t\fR \fIKIND\fR] [\fB\-l\fR \fILEVEL\fR] [\fIMESSAGE\fR...]
-Render a semantic status line. \fIKIND\fR may be \fBinfo\fR, \fBnotice\fR, \fBhint\fR, \fBsuccess\fR, \fBwarning\fR, \fBdebug\fR (routed to \fIstdout\fR), or \fBerror\fR and \fBcritical\fR (routed to \fIstderr\fR).
+.BR \-c ", " \-\-color " " \fITOKEN\fR
+Override the semantic color token (e.g.,
+.BR title_0 ", " info ", " success ", " warning ).
 .TP
-\fBitem\fR [\fB\-l\fR \fILEVEL\fR] [\fB\-n\fR] [\fB\-s\fR \fISYMBOL\fR] [\fIMESSAGE\fR...]
-Render a bulleted progression item. Use \fB\-n\fR for nested indentation or \fB\-s\fR for a custom glyph.
+.B \-\-no\-rule\-after
+Omit the horizontal rule below the heading, rendering it as a subtitle.
+.RE
 .TP
-\fBline\fR [\fB\-l\fR \fILEVEL\fR] [\fB\-t\fR \fITYPE\fR] [\fB\-s\fR \fISTYLE\fR] [\fB\-c\fR \fICOLOR\fR]
-Render a horizontal separator rule (\fITYPE\fR: \fBsolid\fR, \fBdashed\fR, \fBdotted\fR, \fBunder\fR; \fISTYLE\fR: \fBstrong\fR, \fBthin\fR).
+.BI "caption " [OPTIONS]\ [TEXT]...
+Render muted secondary microcopy for helper hints, metadata, or footnotes.
+.RS
 .TP
-\fBtable\fR [\fB\-\-title\fR \fITITLE\fR] [\fB\-H\fR \fIHEADERS\fR] [\fB\-\-no\-borders\fR] [\fB\-\-key\-color\fR \fITOKEN\fR] [\fB\-r\fR \fIROW\fR]...
-Render an auto-aligned multi-column table. Columns in \fIROW\fR are delimited by \fB|\fR (escape literal pipes as \fB\e|\fR), \fB,\fR, or \fB=\fR/\fB:\fR.
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Indentation level (default:
+.BR 1 ).
 .TP
-\fBcode\fR [\fB\-\-lang\fR \fILANG\fR] [\fB\-n\fR] [\fB\-l\fR \fILEVEL\fR] [\fB\-w\fR \fIWIDTH\fR] [\fICODE\fR...]
-Render a syntax-labeled fenced code container with optional line numbers (\fB\-n\fR).
+.BR \-t ", " \-\-token " " \fITOKEN\fR
+Semantic color token override (default:
+.BR muted ).
+.RE
 .TP
-\fBquote\fR [\fB\-l\fR \fILEVEL\fR] [\fITEXT\fR...]
-Render an indented blockquote with a continuous left accent bar.
+.BI "line " [OPTIONS]
+Render a horizontal separator rule spanning the available terminal width.
+.RS
 .TP
-\fBalert\fR [\fB\-t\fR \fIKIND\fR] [\fB\-c\fR] [\fITEXT\fR...]
-Render a GitHub-Flavored Markdown semantic callout (\fBnote\fR, \fBtip\fR, \fBimportant\fR, \fBwarning\fR, \fBcaution\fR). Use \fB\-c\fR (\fB\-\-compact\fR) for single-line layout.
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Hierarchy and indentation level (default:
+.BR 1 ).
 .TP
-\fBlabel\fR [\fB\-t\fR \fITOKEN\fR] [\fITEXT\fR...]
-Render a contrasting pill label with automatic WCAG 2.1 foreground contrast.
+.BR \-t ", " \-\-type " " \fILINE_TYPE\fR
+Line pattern:
+.BR under ", " solid ", " dashed ", or " dotted .
 .TP
-\fBbadge\fR [\fB\-i\fR \fIICON\fR] [\fB\-t\fR \fITOKEN\fR] [\fITEXT\fR...]
+.BR \-s ", " \-\-style " " \fISTYLE\fR
+Line weight:
+.BR strong " or " thin .
+.TP
+.BR \-c ", " \-\-color " " \fITOKEN\fR
+Semantic color token override.
+.RE
+.TP
+.BI "color " [OPTIONS]\ [TEXT]...
+Print inline text styled with a semantic theme token.
+.RS
+.TP
+.BR \-t ", " \-\-token " " \fITOKEN\fR
+Semantic color token (default:
+.BR default ).
+.TP
+.BR \-b ", " \-\-bold
+Apply bold emphasis.
+.TP
+.BR \-n ", " \-\-no\-newline
+Suppress the trailing newline.
+.RE
+.TP
+.BI "quote " [OPTIONS]\ [TEXT]...
+Render an indented blockquote with a vertical left accent bar and optional citation.
+.RS
+.TP
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Indentation level (default:
+.BR 1 ).
+.TP
+.BR \-c ", " \-\-citation " " \fICITATION\fR
+Attribution line rendered below the quote.
+.RE
+.TP
+.BI "code " [OPTIONS]\ [CODE]...
+Render a tinted fenced code block container with optional language tag and line numbers.
+.RS
+.TP
+.BI \-\-lang " LANG"
+Language identifier displayed in the top-right header tag.
+.TP
+.BR \-n ", " \-\-line\-numbers
+Prepend a muted line-number gutter.
+.TP
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Indentation level (default:
+.BR 1 ).
+.TP
+.BR \-w ", " \-\-width " " \fICOLUMNS\fR
+Explicit container width in columns.
+.RE
+.SS Status, Lists & Callouts
+.TP
+.BI "status " [OPTIONS]\ [MESSAGE]...
+Render an operational status line prefixed by a semantic symbol.
+.B error
+and
+.B critical
+messages are automatically routed to
+.BR stderr ;
+all other kinds are written to
+.BR stdout .
+.RS
+.TP
+.BR \-t ", " \-\-type " " \fIKIND\fR
+Status severity:
+.BR notice ", " info " (default), " hint ", " success ", " warning ", " error ", " critical ", or " debug .
+.TP
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Indentation level (default:
+.BR 1 ).
+.RE
+.TP
+.BI "item " [OPTIONS]\ [MESSAGE]...
+Render a bulleted list entry using the theme's configurable bullet vocabulary.
+.RS
+.TP
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Indentation level (default:
+.BR 1 ).
+.TP
+.BR \-n ", " \-\-nested
+Indent one level deeper as a sub-item.
+.TP
+.BR \-s ", " \-\-symbol " " \fISYMBOL\fR
+Custom marker glyph overriding the theme's level bullet.
+.RE
+.TP
+.BI "alert " [OPTIONS]\ [TEXT]...
+Render a GitHub-Flavored Markdown semantic callout box.
+.B warning
+and
+.B caution
+alerts route to
+.B stderr
+by default.
+.RS
+.TP
+.BR \-t ", " \-\-type " " \fIKIND\fR
+Callout kind:
+.BR note " (default), " tip ", " important ", " warning ", or " caution .
+.TP
+.BR \-T ", " \-\-title " " \fITITLE\fR
+Custom header title overriding the default callout label.
+.TP
+.BR \-c ", " \-\-compact
+Render the header and body inline on the first line.
+.RE
+.SS Badges, Gauges & Progress
+.TP
+.BI "label " [OPTIONS]\ [TEXT]...
+Render a contrasting pill label with automatic WCAG foreground contrast.
+.RS
+.TP
+.BR \-t ", " \-\-token " " \fITOKEN\fR
+Background semantic token (default:
+.BR info ).
+.RE
+.TP
+.BI "badge " [OPTIONS]\ [TEXT]...
 Render an icon-prefixed contrasting badge pill.
+.RS
 .TP
-\fBbar\fR [\fB\-d\fR \fIDIR\fR] [\fB\-s\fR \fISTYLE\fR] [\fB\-n\fR \fILENGTH\fR] [\fB\-r\fR \fIRATIO\fR] [\fB\-t\fR \fITOKEN\fR] [\fB\-l\fR \fILEVEL\fR]
-Render a horizontal or vertical bar primitive (\fISTYLE\fR: \fBstrong\fR, \fBthin\fR, \fBfractional\fR).
+.BR \-i ", " \-\-icon " " \fIICON\fR
+Leading glyph (default:
+.BR ✔ ).
 .TP
-\fBprogress\fR [\fB\-m\fR \fIMAX\fR] [\fB\-L\fR \fILABEL\fR] [\fB\-p\fR \fIPLACE\fR] [\fB\-e\fR] [\fB\-w\fR \fIWIDTH\fR] [\fB\-t\fR \fITOKEN\fR] [\fB\-\-soft\fR \fIPCT\fR] [\fB\-\-hard\fR \fIPCT\fR] \fIVALUE\fR
-Render a percentage progress gauge (\fIPLACE\fR: \fBside\fR, \fBinside\fR, \fBhidden\fR). Use \fB\-e\fR (\fB\-\-embedded\fR) to omit leading indentation for inline or table cell embedding.
+.BR \-t ", " \-\-token " " \fITOKEN\fR
+Background semantic token (default:
+.BR success ).
+.RE
 .TP
-\fBflux\fR [\fB\-L\fR \fILABEL\fR] [\fISTEPS\fR...]
-Render a horizontal workflow diagram of contrasting step pills.
+.BI "gauge " [OPTIONS]\ \fIVALUE\fR\ [\fIMAX\fR]
+Render a thin resource capacity meter
+.RI ( ProgressRole::Capacity )
+with automatic warning (70%) and error (90%) threshold bands.
+.I MAX
+defaults to
+.BR 100 .
+.RS
+.TP
+.BR \-L ", " \-\-label " " \fILABEL\fR
+Optional prefix label.
+.TP
+.BR \-w ", " \-\-width " " \fICOLUMNS\fR
+Meter width in columns (default:
+.BR 24 ).
+.TP
+.BR \-t ", " \-\-token " " \fITOKEN\fR
+Base semantic color token below thresholds (default:
+.BR info ).
+.RE
+.TP
+.BI "progress " [OPTIONS]\ \fIVALUE\fR
+Render a thin linear percentage progress bar.
+.RS
+.TP
+.BR \-m ", " \-\-max " " \fIMAX\fR
+Maximum value corresponding to 100% (default:
+.BR 100 ).
+.TP
+.BR \-L ", " \-\-label " " \fILABEL\fR
+Optional task label prefix.
+.TP
+.BR \-p ", " \-\-placement " " \fIPLACEMENT\fR
+Percentage placement relative to the bar:
+.BR before ", " after " (default), or " hidden .
+.TP
+.BR \-e ", " \-\-embedded
+Omit the default 2-space leading margin for inline or table embedding.
+.TP
+.BR \-w ", " \-\-width " " \fICOLUMNS\fR
+Bar width in columns (default:
+.BR 24 ).
+.TP
+.BR \-t ", " \-\-token " " \fITOKEN\fR
+Fill semantic color token (default:
+.BR highlight ).
+.TP
+.BI \-\-soft " PERCENT"
+Percentage threshold at which the fill switches to
+.BR warning .
+.TP
+.BI \-\-hard " PERCENT"
+Percentage threshold at which the fill switches to
+.BR error .
+.RE
+.SS Structured Data & Workflows
+.TP
+.BI "table " [OPTIONS]
+Render a dynamically sized multi-column table with ANSI-aware column width calculation.
+.RS
+.TP
+.BI \-\-title " TITLE"
+Optional section subtitle above the table.
+.TP
+.BR \-H ", " \-\-headers " " \fIHEADERS\fR
+Comma-separated column header names.
+.TP
+.B \-\-no\-borders
+Omit horizontal top, header, and bottom separator rules.
+.TP
+.BI \-\-key\-color " TOKEN"
+Highlight the first column in bold using
+.IR TOKEN .
+.TP
+.BR \-r ", " \-\-row " " \fIROW\fR
+Add a data row (may be repeated). Columns may be delimited by
+.BR | " (escape literal pipes as " \e| "),"
+.BR , " (when more than two headers are defined), or"
+.BR = " / " : " (for 2-column key-value rows)."
+.RE
+.TP
+.BI "flux " [OPTIONS]\ [STEPS]...
+Render a horizontal workflow pipeline diagram connecting
+.I STEPS
+with themed directional arrows.
+.RS
+.TP
+.BR \-L ", " \-\-label " " \fILABEL\fR
+Introductory status label above the diagram (default:
+.BR "Flux Diagram:" ).
+.RE
 .TP
 .BI "json " PAYLOAD
-Pretty-print syntax-highlighted JSON or emit a \fBkuatiar.v1\fR JSONL envelope in \fBjson\fR mode.
+Pretty-print and syntax-highlight a JSON string using theme tokens.
 .SH ENVIRONMENT
 .TP
 .B KUATIAR_THEME
-Default theme name or path when \fB\-\-theme\fR is omitted.
+Default theme name or file path when
+.B \-\-theme
+is not specified.
 .TP
 .B KUATIAR_OUTPUT
-Default output mode (\fBauto\fR, \fBrich\fR, \fBplain\fR, \fBjson\fR).
+Default output mode
+.RB ( auto ", " rich ", " plain ", or " json )
+when
+.B \-\-output
+is not specified.
+.TP
+.B KUATIAR_PAGER
+Default pager mode
+.RB ( never ", " auto ", or " always )
+when
+.B \-\-pager
+is not specified.
+.TP
+.B KUATIAR_PAGER_CMD
+Override the pager executable and arguments (defaults to
+.B PAGER
+or
+.IR "less \-FRX" ).
 .TP
 .B NO_COLOR
-When set, disables ANSI escape sequences in \fBauto\fR mode.
+When set (to any value), disables ANSI escape sequences in
+.B auto
+mode in accordance with the
+.I no-color.org
+specification.
 .TP
-.B XDG_DATA_DIRS
-Colon-separated search paths for system \fIcolor-schemes\fR and \fIkonsole\fR themes.
+.B COLORFGBG
+Inspected in non-blocking mode to detect light vs. dark terminal backgrounds and preserve foreground legibility.
 .SH FILES
 .TP
-.I ~/.config/kuatiar/themerc
-Compiled active theme cache written by \fBkuatiar theme load\fR.
+.I ~/.config/kuatiar/kuatiar.ini
+User configuration file storing the active theme under
+.BR "[Theme] Active=..." .
 .TP
-.I ~/.config/kuatiar/themes/
-User-defined \fI.colors\fR and \fI.colorscheme\fR palettes.
+.I ~/.local/share/kuatiar/themes/*.theme
+User-installed and imported unified Kuatiar theme files containing
+.BR [General] ", " [Colors] ", " [Styles] ", and " [Symbols]
+sections.
+.TP
+.I /usr/share/kuatiar/themes/
+System-wide Kuatiar theme directory (also searched across
+.BR XDG_DATA_DIRS ).
 .TP
 .I /usr/share/kuatiar/shell/kuatiar.sh
-POSIX \fIsh\fR and Bash helper library.
+Drop-in POSIX shell and Bash wrapper module.
 .TP
 .I /usr/include/kuatiar/make/kuatiar.mk
-GNU Make semantic helper macros (with \fIfallback.mk\fR).
+Drop-in GNU Make helper include file.
 .TP
 .I /usr/share/cmake/Kuatiar/Kuatiar.cmake
-CMake package helper module.
+CMake package module exposing semantic presentation macros.
 .SH EXIT STATUS
 .TP
 .B 0
-Command succeeded.
+Command completed successfully.
 .TP
 .B 1
-Runtime, theme resolution, or JSON parsing error.
+Runtime error (e.g., missing theme file, configuration I/O error, or invalid JSON payload).
 .TP
 .B 2
-Invalid CLI arguments or missing subcommand.
+Invalid command-line syntax or missing subcommand /
+.B \-\-pipe
+flag.
+.SH EXAMPLES
+Render a deployment summary with status, caption, gauge, and table:
+.PP
+.RS
+.nf
+kuatiar title \-l 0 "Release Pipeline"
+kuatiar caption \-l 1 "Target environment: production-eu1"
+kuatiar status \-t info "Checking cluster capacity..."
+kuatiar gauge 72 100 \-L "Root Volume"
+kuatiar table \-\-title "Services" \-H "Unit,State" \-r "api|running" \-r "worker|running"
+kuatiar alert \-t tip \-T "Done" \-c "All health checks passed."
+.fi
+.RE
+.PP
+Stream structured
+.I kuatiar.outputs.v1
+events into the terminal renderer:
+.PP
+.RS
+.nf
+KUATIAR_OUTPUT=json kuatiar badge \-t success "READY" | kuatiar \-\-pipe
+.fi
+.RE
+.SH AUTHOR
+Written by Christian Tosta.
+.SH LICENSE
+Licensed under Apache-2.0 or MIT (code/scripts) and CC-BY-4.0 (documentation).
 .SH SEE ALSO
-.BR tput (1),
-.BR dircolors (1)
+.BR less (1)

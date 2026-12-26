@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Christian Tosta
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
 # `.agents/best-practices.md` — Universal Software Design & Engineering Conduct
 
 This document defines mandatory, language-agnostic and domain-independent software design principles across all repositories.
@@ -25,5 +30,11 @@ This document defines mandatory, language-agnostic and domain-independent softwa
 
 ---
 
-## 4. Pre-Commit Documentation & Version Synchronization
-- **Verify Metadata Before Committing:** Always confirm before any commit or pull request that `.agents/project.md`, the authoritative project version manifest(s), and `README.md` accurately reflect the current architecture, public interfaces, and release state.
+## 4. Security-by-Design & MITRE CWE Adoption
+- **Explicit CWE Mapping & Fail-Closed Guardrails:** Classify trust-boundary validations, parser bounds, and wrapper hardening against **MITRE Common Weakness Enumeration (CWE)** identifiers (such as **CWE-20**, **CWE-22**, **CWE-78**, **CWE-88**, **CWE-119**, **CWE-150**, **CWE-400**, **CWE-426**, and **CWE-732**), enforcing fail-closed behavior on malformed or untrusted inputs.
+- **Memory & Execution Safety:** Eliminate `unsafe` memory operations unless strictly justified at an audited FFI boundary, bound all external input buffers/streams explicitly, and document active CWE mitigations and verification gates in `SECURITY.md`.
+
+---
+
+## 5. Pre-Commit Documentation & Version Synchronization
+- **Verify Metadata Before Committing:** Always confirm before any commit or pull request that `.agents/project.md`, `SECURITY.md`, the authoritative project version manifest(s), and `README.md` accurately reflect the current architecture, public interfaces, and release state.

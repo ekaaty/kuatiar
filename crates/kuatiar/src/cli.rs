@@ -1,11 +1,12 @@
 //! @file cli.rs
-//! @brief Command-line interface definitions and reporter initialization for `kuatiar-bin`.
+//! @brief Command-line interface definitions and engine initialization for `kuatiar-bin`.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
 use clap::{Parser, Subcommand};
-use kuatiar_cli::{ConsoleReporter, OutputMode, Theme};
+use kuatiar_cli::theme::store;
+use kuatiar_cli::{OutputMode, PagerMode, ReportEngine, ReportOptions};
 
 const KUATIAR_VERSION: &str = match option_env!("KUATIAR_VERSION") {
     Some(v) => v,
@@ -16,10 +17,10 @@ const KUATIAR_VERSION: &str = match option_env!("KUATIAR_VERSION") {
 #[command(
     name = "kuatiar",
     version = KUATIAR_VERSION,
-    about = "Semantic CLI rendering helper for Shell, GNU Make, and CMake"
+    about = "Semantic UI protocol and terminal rendering engine for Shell, Make, and CMake"
 )]
 pub struct Cli {
-    /// Temporary theme override (name or path to .colors/.colorscheme)
+    /// Temporary theme override (name or path to .theme/.colors)
     #[arg(short = 'T', long, env = "KUATIAR_THEME")]
     pub theme: Option<String>,
 
@@ -27,11 +28,15 @@ pub struct Cli {
     #[arg(short = 'o', long, env = "KUATIAR_OUTPUT", default_value = "auto")]
     pub output: String,
 
+    /// Pager mode: never, auto, always
+    #[arg(long, env = "KUATIAR_PAGER", default_value = "never")]
+    pub pager: String,
+
     /// Override terminal column width
     #[arg(short = 'w', long)]
     pub width: Option<usize>,
 
-    /// Read JSONL events continuously from stdin
+    /// Read kuatiar.outputs.v1 JSONL events continuously from stdin
     #[arg(long)]
     pub pipe: bool,
 
@@ -41,7 +46,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
-    /// Manage active and available color themes
+    /// Manage active and available color/symbol themes
     Theme {
         #[command(subcommand)]
         action: ThemeAction,
@@ -58,7 +63,7 @@ pub enum Commands {
         text: Vec<String>,
     },
 
-    /// Render a semantic section title
+    /// Render a semantic section title or subtitle
     Title {
         #[arg(short = 'l', long, default_value_t = 0)]
         level: isize,
@@ -66,6 +71,15 @@ pub enum Commands {
         color: Option<String>,
         #[arg(long)]
         no_rule_after: bool,
+        text: Vec<String>,
+    },
+
+    /// Render muted secondary microcopy (captions, hints, metadata)
+    Caption {
+        #[arg(short = 'l', long, default_value_t = 1)]
+        level: usize,
+        #[arg(short = 't', long = "token")]
+        token: Option<String>,
         text: Vec<String>,
     },
 
@@ -89,7 +103,7 @@ pub enum Commands {
         message: Vec<String>,
     },
 
-    /// Render a horizontal separator line
+    /// Render a horizontal separator rule
     Line {
         #[arg(short = 'l', long, default_value_t = 1)]
         level: isize,
@@ -132,6 +146,8 @@ pub enum Commands {
     Quote {
         #[arg(short = 'l', long, default_value_t = 1)]
         level: usize,
+        #[arg(short = 'c', long)]
+        citation: Option<String>,
         text: Vec<String>,
     },
 
@@ -139,6 +155,8 @@ pub enum Commands {
     Alert {
         #[arg(short = 't', long = "type", default_value = "note")]
         kind: String,
+        #[arg(short = 'T', long)]
+        title: Option<String>,
         #[arg(short = 'c', long)]
         compact: bool,
         text: Vec<String>,
@@ -160,30 +178,27 @@ pub enum Commands {
         text: Vec<String>,
     },
 
-    /// Render a horizontal or vertical bar primitive
-    Bar {
-        #[arg(short = 'd', long, default_value = "horizontal")]
-        direction: String,
-        #[arg(short = 's', long, default_value = "strong")]
-        style: String,
-        #[arg(short = 'n', long, default_value_t = 24)]
-        length: usize,
-        #[arg(short = 'r', long, default_value_t = 1.0)]
-        ratio: f64,
-        #[arg(short = 't', long = "token", default_value = "highlight")]
+    /// Render a resource capacity meter gauge (`ProgressRole::Capacity`)
+    Gauge {
+        value: f64,
+        #[arg(default_value_t = 100.0)]
+        max: f64,
+        #[arg(short = 'L', long)]
+        label: Option<String>,
+        #[arg(short = 'w', long, default_value_t = 24)]
+        width: usize,
+        #[arg(short = 't', long = "token", default_value = "info")]
         token: String,
-        #[arg(short = 'l', long, default_value_t = 1)]
-        level: usize,
     },
 
-    /// Render a percentage progress gauge with optional threshold bands
+    /// Render a percentage progress bar with optional threshold bands
     Progress {
         value: f64,
         #[arg(short = 'm', long, default_value_t = 100.0)]
         max: f64,
         #[arg(short = 'L', long)]
         label: Option<String>,
-        #[arg(short = 'p', long, default_value = "side")]
+        #[arg(short = 'p', long, default_value = "after")]
         placement: String,
         #[arg(short = 'e', long)]
         embedded: bool,
@@ -210,35 +225,59 @@ pub enum Commands {
 
 #[derive(Subcommand)]
 pub enum ThemeAction {
-    /// List available .colors and .colorscheme themes
+    /// List available native Kuatiar and importable KDE Plasma themes
     List,
-    /// Compile and persist a theme into ~/.config/kuatiar/themerc
+    /// Load/import a theme into ~/.local/share/kuatiar/themes/ and activate in kuatiar.ini
     Load { name: String },
 }
 
 #[must_use]
-pub fn build_reporter(cli: &Cli) -> ConsoleReporter {
-    let theme = match &cli.theme {
-        Some(spec) if !spec.trim().is_empty() => kuatiar_cli::colorscheme::resolve_scheme(spec)
-            .unwrap_or_else(|_| Theme::default_theme()),
-        _ => Theme::default_theme(),
-    };
+pub fn build_engine(cli: &Cli) -> ReportEngine {
+    let mut opts = ReportOptions::new();
 
-    let mut reporter = ConsoleReporter::new().with_theme(theme);
+    let base_theme = kuatiar_cli::Theme::default_theme();
+    let mut pending_warn: Option<String> = None;
+    let theme = match &cli.theme {
+        Some(spec) if !spec.trim().is_empty() => {
+            match store::resolve_theme(spec, &base_theme.symbols) {
+                Ok(t) => t,
+                Err(err) => {
+                    pending_warn = Some(format!(
+                        "Theme '{spec}' could not be loaded ({err}); falling back to '{}'",
+                        base_theme.name
+                    ));
+                    base_theme
+                }
+            }
+        }
+        _ => base_theme,
+    };
+    opts = opts.with_theme(theme);
 
     let mode = match OutputMode::parse(&cli.output) {
         OutputMode::Auto => OutputMode::from_env(),
         explicit => explicit,
     };
-    match mode {
-        OutputMode::Rich => reporter = reporter.with_rich(true).with_json(false),
-        OutputMode::Plain => reporter = reporter.with_rich(false).with_json(false),
-        OutputMode::Json => reporter = reporter.with_json(true),
-        OutputMode::Auto => {}
+    opts = opts.with_mode(mode);
+
+    if !cli.pipe && mode != OutputMode::Json {
+        let pager = PagerMode::parse(&cli.pager);
+        if pager != PagerMode::Never {
+            opts = opts.with_pager(pager);
+        }
     }
 
     if let Some(w) = cli.width {
-        reporter = reporter.with_width(w);
+        opts = opts.with_width(w);
     }
-    reporter
+
+    let mut engine = ReportEngine::new(opts);
+    if let Some(msg) = pending_warn {
+        engine.render(&kuatiar_cli::Status::new(
+            kuatiar_protocols::outputs::v1::StatusKind::Warning,
+            &msg,
+            1,
+        ));
+    }
+    engine
 }

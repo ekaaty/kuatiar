@@ -28,6 +28,7 @@ Load context files selectively to keep the context window lean:
 - **[`.agents/index.md`](.agents/index.md):** Catalog of additional topics, detailed architectural guidelines, rationale for the 13 Clean Code principles, and bibliographic references. Read before writing code or making design decisions.
 - **[`.agents/best-practices.md`](.agents/best-practices.md):** Universal software design principles covering parameterized constructors, decoupled descriptors, YAGNI scope, and documentation hygiene.
 - **[`.agents/project.md`](.agents/project.md):** Project-specific threat model, path permissions, and handover checklist. Read before structural or multi-file changes.
+- **Directory-Scoped Overrides (`.agents.md`):** Before modifying files inside a subdirectory (or workspace crate), check whether a local `.agents.md` exists in that directory or its ancestor directories up to the repository root. When present, read it and apply its rules as additive or overriding instructions for that scope (more specific directory `.agents.md` files take precedence over parent `.agents.md` files and root `AGENTS.md`, except for Section 1 hard safety constraints).
 
 ## 4. Agent-Friendly Clean Code Principles
 All code contributions must follow these 13 principles (see [`.agents/index.md`](.agents/index.md) for detailed rules and references):

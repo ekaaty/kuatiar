@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Christian Tosta
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
 # `.agents/bibliography.md` — Normative Standards & Bibliographic References
 
 This file catalogs the primary standards, security advisories, and software engineering literature that ground the rules in [`AGENTS.md`](../AGENTS.md) and [`.agents/index.md`](index.md).
@@ -15,10 +20,17 @@ This file catalogs the primary standards, security advisories, and software engi
 ---
 
 ## 2. Security, Hardening & Vulnerability Classes
-- **MITRE Common Weakness Enumeration (CWE):** <https://mitre.org>
-  - **CWE-78:** Improper Neutralization of Special Elements used in an OS Command (OS Command Injection).
+- **MITRE Common Weakness Enumeration (CWE) Database:** *Community-Developed List of Software and Hardware Weakness Types*. The MITRE Corporation. <https://mitre.org>
+  - **CWE-20:** Improper Input Validation.
+  - **CWE-22:** Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal').
+  - **CWE-78:** Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection').
+  - **CWE-88:** Improper Neutralization of Argument Delimiters in a Command ('Argument Injection').
+  - **CWE-119 / CWE-787:** Improper Restriction of Operations within the Bounds of a Memory Buffer / Out-of-bounds Write.
+  - **CWE-150:** Improper Neutralization of Escape, Meta, or Control Sequences.
   - **CWE-400:** Uncontrolled Resource Consumption (Memory/CPU/Disk exhaustion).
+  - **CWE-426:** Untrusted Search Path.
   - **CWE-732:** Incorrect Permission Assignment for Critical Resource.
+  - **CWE-1104:** Use of Unmaintained Third-Party Components.
 - **CISA / NSA.** *Software Memory Safety* & *Zero Trust Maturity Model* guidelines. <https://cisa.gov>
 - **systemd Project.** *systemd.exec(5) — Execution Environment Configuration (Sandboxing Directives)*. <https://freedesktop.org>
 

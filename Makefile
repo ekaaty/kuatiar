@@ -1,29 +1,8 @@
+# @file Makefile
+# @brief Root build, test, showcase, and FHS installation orchestration for Kuatiar.
+#
 # SPDX-FileCopyrightText: 2026 Christian Tosta
 # SPDX-License-Identifier: Apache-2.0
-
-define run_cargo_test
-@$(call __info,Running workspace test suite (cargo test)...,2)
-@_rc=0; \
-_out=$$($(CARGO) test --workspace 2>&1) || _rc=$$?; \
-printf '%s\n' "$$_out" | while IFS= read -r _line; do \
-	case "$$_line" in \
-		"test "*" ... ok") \
-			_name=$${_line#test }; \
-			$(call __status,success,$${_name% ... ok},3) ;; \
-		"test "*" ... FAILED") \
-			_name=$${_line#test }; \
-			$(call __status,error,$${_name% ... FAILED},3) ;; \
-		"test "*" ... ignored") \
-			_name=$${_line#test }; \
-			$(call __status,warning,$${_name% ... ignored},3) ;; \
-	esac; \
-done; \
-if [ "$$_rc" -ne 0 ]; then \
-	printf '%s\n' "$$_out" >&2; \
-	exit "$$_rc"; \
-fi
-@echo
-endef
 
 PREFIX     ?= /usr/local
 SYSCONFDIR ?= $(if $(filter /usr,$(PREFIX)),/etc,$(PREFIX)/etc)
@@ -44,21 +23,23 @@ BIN_SRC    := target/release/kuatiar
 comma      := ,
 
 include helpers/make/kuatiar.mk
+include make/test_functions.mk
 
 .DEFAULT_GOAL := help
 
 export PREFIX
 export SYSCONFDIR
 
-.PHONY: help build debug check test showcase install uninstall clean
+.PHONY: help build debug lint test showcase install uninstall clean
 
 help:
-	@$(call __info,Available Make Targets:,1)
+	@$(call __title,Available Make Targets:,1)
+	@echo
 	@$(call __help,\
 		"" \
 		"make build=Compile release binary ($(BIN_SRC))" \
 		"make check=Run cargo fmt$(comma) clippy (-D warnings)$(comma) and workspace tests" \
-		"make test=Run semantic unit and integration test suite" \
+		"make lint=Run cargo fmt$(comma) clippy$(comma) shellcheck$(comma) and reuse lint" \		"make test=Run semantic unit$(comma) integration and helpers test suite" \
 		"make showcase=Run interactive visual showcase example" \
 		"make install=Install binary and shell/make/cmake modules" \
 		"make uninstall=Remove installed files from PREFIX" \
@@ -80,19 +61,26 @@ debug:
 	@echo
 
 test:
-	@$(call __title,Test Execution,1)
+	@$(call __title,Kuatiar Core Tests,1)
 	$(call run_cargo_test)
+	@$(call __title,Helper Integration Tests,1)
+	$(call run_helper_tests)
+
+lint:
+	@$(call __title,Static Analysis & Formatting,1)
+	$(call run_linters)
+	@$(call __success,All lints passed.,1)
+	@echo
 
 check:
 	@$(call __title,Kuatiar Quality Gates,0)
 	@$(call __title,Static Analysis & Formatting,1)
-	@$(call __info,Checking Rust formatting (cargo fmt)...,2)
-	@$(CARGO) fmt --all -- --check
-	@$(call __info,Running Clippy lints (-D warnings)...,2)
-	@$(CARGO) clippy --workspace --all-targets -- -D warnings
+	$(call run_linters)
 	@echo
-	@$(call __title,Test Execution,1)
+	@$(call __title,Kuatiar Core Tests,1)
 	$(call run_cargo_test)
+	@$(call __title,Helper Integration Tests,1)
+	$(call run_helper_tests)
 	@$(call __success,All quality gates verified.,1)
 	@echo
 
@@ -109,14 +97,12 @@ install: build
 	@$(call __info,Installing shell/make/cmake modules to $(DESTDIR)$(PREFIX)...,2)
 	@$(INSTALL) -Dm644 "helpers/shell/kuatiar.sh" "$(DESTDIR)$(SHELLDIR)/kuatiar.sh"
 	@$(INSTALL) -Dm644 "helpers/make/kuatiar.mk" "$(DESTDIR)$(GMAKEDIR)/kuatiar.mk"
-	@$(INSTALL) -Dm644 "helpers/make/fallback.mk" "$(DESTDIR)$(GMAKEDIR)/fallback.mk"
 	@$(INSTALL) -Dm644 "helpers/cmake/Kuatiar.cmake" "$(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake"
 	@$(INSTALL) -Dm644 "man/kuatiar.1" "$(DESTDIR)$(MANDIR)/kuatiar.1"
 	@$(call __title,Installation Summary,1)
 	@$(call __item,CLI Binary   → $(DESTDIR)$(BINDIR)/kuatiar,2)
 	@$(call __item,Shell Helper → $(DESTDIR)$(SHELLDIR)/kuatiar.sh,2)
 	@$(call __item,Make Helper  → $(DESTDIR)$(GMAKEDIR)/kuatiar.mk,2)
-	@$(call __item,Make Fallback→ $(DESTDIR)$(GMAKEDIR)/fallback.mk,2)
 	@$(call __item,CMake Module → $(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake,2)
 	@$(call __item,Manual Page  → $(DESTDIR)$(MANDIR)/kuatiar.1,2)
 	@$(call __success,Kuatiar installed successfully.,1)
@@ -127,7 +113,6 @@ uninstall:
 	@$(RM) "$(DESTDIR)$(BINDIR)/kuatiar"
 	@$(RM) "$(DESTDIR)$(SHELLDIR)/kuatiar.sh"
 	@$(RM) "$(DESTDIR)$(GMAKEDIR)/kuatiar.mk"
-	@$(RM) "$(DESTDIR)$(GMAKEDIR)/fallback.mk"
 	@$(RM) "$(DESTDIR)$(CMAKEDIR)/Kuatiar.cmake"
 	@$(RM) "$(DESTDIR)$(MANDIR)/kuatiar.1"
 	-@rmdir -p "$(DESTDIR)$(SHELLDIR)" "$(DESTDIR)$(GMAKEDIR)" "$(DESTDIR)$(CMAKEDIR)" "$(DESTDIR)$(DATADIR)" "$(DESTDIR)$(INCLUDEDIR)" 2>/dev/null || true

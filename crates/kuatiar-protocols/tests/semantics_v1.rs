@@ -79,4 +79,37 @@ fn progress_clamping_and_non_finite_handling() {
     assert_eq!(inf.value, None);
     assert_eq!(inf.percent, None);
     assert_eq!(inf.max, 100.0);
+
+    let cap = ProgressDTO::capacity(72.0, 100.0, Some("Disk /".into()), SemanticToken::Warning);
+    assert_eq!(
+        cap.role,
+        kuatiar_protocols::outputs::v1::ProgressRole::Capacity
+    );
+    assert_eq!(cap.percent, Some(72));
+
+    let default_json = serde_json::to_string(&over).expect("serialize default progress");
+    assert!(!default_json.contains("\"role\""));
+
+    let cap_json = serde_json::to_string(&cap).expect("serialize capacity progress");
+    assert!(cap_json.contains(r#""role":"capacity""#));
+
+    let parsed_cap: ProgressDTO =
+        serde_json::from_str(&cap_json).expect("deserialize capacity progress");
+    assert_eq!(parsed_cap, cap);
+
+    let invalid_role = r#"{"role":"invalid","value":50.0,"max":100.0}"#;
+    assert!(serde_json::from_str::<ProgressDTO>(invalid_role).is_err());
+
+    let cap_env = OutputEnvelope::new(cap).with_id("cap_disk");
+    let cap_env_json = serde_json::to_string(&cap_env).expect("serialize capacity envelope");
+    assert!(cap_env_json.contains(r#""event":"progress""#));
+    assert!(cap_env_json.contains(r#""role":"capacity""#));
+
+    let parsed_cap_env: OutputEnvelope =
+        serde_json::from_str(&cap_env_json).expect("deserialize capacity envelope");
+    assert_eq!(parsed_cap_env, cap_env);
+
+    let invalid_env =
+        r#"{"schema":"kuatiar.outputs.v1","event":"progress","role":"invalid","value":50.0}"#;
+    assert!(serde_json::from_str::<OutputEnvelope>(invalid_env).is_err());
 }
