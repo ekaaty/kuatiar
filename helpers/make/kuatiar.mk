@@ -1,5 +1,5 @@
 # @file kuatiar.mk
-# @brief GNU Make semantic UI module delegating to `kuatiar.sh` (0.10.0).
+# @brief GNU Make semantic UI module delegating to `kuatiar.sh` (0.11.0).
 #
 # SPDX-FileCopyrightText: 2026 Christian Tosta
 # SPDX-License-Identifier: Apache-2.0

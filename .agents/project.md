@@ -2,7 +2,7 @@
 
 ## Identity & Scope
 
-- **Project Name:** `kuatiar` (v0.10.0)
+- **Project Name:** `kuatiar` (v0.11.0)
 - **Workspace Crates:**
   - `kuatiar-protocols` (`crates/kuatiar-protocols`) — Pure bidirectional JSONL wire contracts (`kuatiar.outputs.v1` and `kuatiar.actions.v1`)
   - `kuatiar-cli` (`crates/kuatiar-cli`) — Semantic terminal rendering engine (`ReportEngine`), DTO-aligned widgets, pager, and XDG/KDE theme store
@@ -62,7 +62,7 @@
 
 ## Engineering Conventions & Quality Gates
 
-- **Current Focus / Milestones:** `v0.10.x stabilization toward v1.0.0 API/ABI freeze (closed SemanticType/StatusType/AlertType contracts, DTO-aligned widgets, ReportEngine/ReportProtocol split, XDG .theme store, pager, and hardened shell/Make/CMake wrappers)`
+- **Current Focus / Milestones:** `v0.11.x stabilization toward v1.0.0 API/ABI freeze (closed SemanticType/StatusType/AlertType contracts, DTO-aligned widgets, ReportEngine/ReportProtocol split, XDG .theme store, pager, and hardened shell/Make/CMake wrappers)`
 - **Design Invariants:**
   - **Zero UI/I/O in `kuatiar-protocols`:** Keep `kuatiar-protocols` strictly limited to pure data structures (`serde`, `serde_json`) with closed `SemanticType` semantics and zero ANSI or backend rendering dependencies.
   - **Graceful Degradation:** Must function cleanly in non-TTY headless environments (`KUATIAR_OUTPUT=plain` or `NO_COLOR=1`) and fall back seamlessly in `kuatiar.sh`, `kuatiar.mk`, and `Kuatiar.cmake` if the `kuatiar` binary is absent.

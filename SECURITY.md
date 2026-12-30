@@ -6,7 +6,7 @@
 
 ## 1. Supported Versions
 
-Security updates and patches are provided only for the latest minor release (`0.10.x`) and the active development branch (`devel`). Older versions are not maintained and upgrades are strongly recommended.
+Security updates and patches are provided only for the latest minor release (`0.11.x`) and the active development branch (`devel`). Older versions are not maintained and upgrades are strongly recommended.
 
 ---
 

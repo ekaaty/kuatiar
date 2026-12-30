@@ -6,7 +6,7 @@ Kuatiar decouples presentation intent from rendering backends. Applications, bui
 
 ---
 
-## Architecture (`v0.10.0`)
+## Architecture (`v0.11.0`)
 
 Kuatiar is organized as a three-crate Rust workspace backed by hardened multi-language wrappers:
 
