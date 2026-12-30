@@ -122,8 +122,10 @@ impl Widget for Alert<'_> {
         let mut rows = Vec::with_capacity(style.pad_top + style.pad_bottom + 4);
         rows.extend(std::iter::repeat_n(Row::default(), style.pad_top));
 
-        if self.compact {
-            let prefix = format!("{} ", header_span.text);
+        let prefix = format!("{} ", header_span.text);
+        let use_compact = self.compact && crate::terminal::visible_width(&prefix) < inner_w;
+
+        if use_compact {
             let combined = format!("{prefix}{}", self.text);
             for (idx, raw) in wrap_visible(&combined, inner_w).into_iter().enumerate() {
                 if idx == 0 {

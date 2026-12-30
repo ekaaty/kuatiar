@@ -35,7 +35,7 @@ fn parse_state_type_or_exit(engine: &mut ReportEngine, raw: &str) -> SemanticTyp
 
 fn parse_color_or_exit(engine: &mut ReportEngine, raw: &str) -> String {
     let trimmed = raw.trim().to_ascii_lowercase();
-    if !is_valid_color_spec(&trimmed) {
+    if !is_valid_color_spec(&trimmed) && !engine.theme.colors.contains_key(&trimmed) {
         fail_cli(
             engine,
             &format!(

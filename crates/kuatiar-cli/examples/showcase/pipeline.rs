@@ -83,13 +83,12 @@ pub fn render(ui: &mut ReportEngine) {
 
             for done_label in &stages[..idx] {
                 let padded = format!("{done_label:<14}");
-                ui.write_stdout_raw("      ");
-                ui.render(
-                    &Progress::new(100.0, 100.0, Some(&padded))
-                        .with_placement(PercentPlacement::After)
-                        .with_type(SemanticType::Success)
-                        .with_embedded(true),
-                );
+                let line = Progress::new(100.0, 100.0, Some(&padded))
+                    .with_placement(PercentPlacement::After)
+                    .with_type(SemanticType::Success)
+                    .with_embedded(true)
+                    .format_inline(&ui.theme, ui.is_rich());
+                ui.render(&Text::body(&line, 3));
             }
 
             let active_padded = format!("{stage_label:<14}");
@@ -101,8 +100,8 @@ pub fn render(ui: &mut ReportEngine) {
             } else {
                 bar = bar.with_color("highlight");
             }
-            ui.write_stdout_raw("      ");
-            ui.render(&bar);
+            let active_line = bar.format_inline(&ui.theme, ui.is_rich());
+            ui.render(&Text::body(&active_line, 3));
 
             rendered_lines = 3 + idx + 1;
 
@@ -113,14 +112,17 @@ pub fn render(ui: &mut ReportEngine) {
         }
     }
 
-    ui.write_stdout("");
+    ui.render(&Text::body("", 0));
     ui.render(
         &Text::rule(1, None)
             .with_color("border")
             .with_rule_styles(Some("solid"), None),
     );
-    ui.write_stdout("");
-    ui.write_stdout_raw("    Status: ");
-    ui.render(&Badge::new("✔", "WORKFLOW DONE", SemanticType::Success));
-    ui.write_stdout("");
+    ui.render(&Text::body("", 0));
+
+    let done_badge = Badge::new("✔", "WORKFLOW DONE", SemanticType::Success)
+        .format_inline(&ui.theme, ui.is_rich());
+    let status_line = format!("{} {done_badge}", ui.color("Status:", "default"));
+    ui.render(&Text::body(&status_line, 2));
+    ui.render(&Text::body("", 0));
 }

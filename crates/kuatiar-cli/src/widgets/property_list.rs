@@ -44,6 +44,16 @@ impl Widget for PropertyList<'_> {
 
         for entry in self.entries {
             let key_span = Span::bold_type(format!("{}: ", entry.key), SemanticType::Warning);
+            if is_rich && entry.value.contains('\x1b') {
+                let key_rendered = Row::new(
+                    RowSource::Spans(&[key_span], reporter.theme()),
+                    RowStyle::new(self.level, TextAlign::Left, None, Default::default()),
+                )
+                .render(reporter.theme(), true);
+                let safe_val = crate::terminal::sanitize_sgr_only(&entry.value);
+                reporter.write_stdout(&format!("{key_rendered}{safe_val}"));
+                continue;
+            }
             let val_span = match entry.semantic_type {
                 Some(sem) => Span::from_type(&entry.value, sem),
                 None => Span::new(&entry.value, SpanRole::Plain),

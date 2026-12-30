@@ -97,6 +97,7 @@ impl<'a> Text<'a> {
             dto.color.as_deref(),
             dto.uppercase,
         )
+        .with_rule_styles(dto.style.as_deref(), dto.weight.as_deref())
     }
 
     #[must_use]
@@ -166,7 +167,8 @@ impl<'a> Text<'a> {
     pub fn to_dto(&self) -> TextDTO {
         let mut dto = TextDTO::new(self.text, self.role)
             .with_level(self.level)
-            .with_uppercase(self.uppercase);
+            .with_uppercase(self.uppercase)
+            .with_rule_styles(self.style, self.weight);
         if let Some(sem) = self.semantic_type {
             dto = dto.with_semantic_type(sem);
         }

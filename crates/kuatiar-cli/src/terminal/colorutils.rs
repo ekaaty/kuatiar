@@ -1,4 +1,4 @@
-//! @file terminal/colorutil.rs
+//! @file terminal/colorutils.rs
 //! @brief Hex/RGB conversion, WCAG luminance contrast, and SGR style expression parsing.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta

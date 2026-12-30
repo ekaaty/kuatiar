@@ -8,19 +8,22 @@ define run_cargo_test
 @$(call __info,Running workspace test suite (cargo test)...,2)
 @_rc=0; \
 _out=$$($(CARGO) test --workspace 2>&1) || _rc=$$?; \
-printf '%s\n' "$$_out" | while IFS= read -r _line; do \
-	case "$$_line" in \
-		"test "*" ... ok") \
-			_name=$${_line#test }; \
-			$(call __status,success,$${_name% ... ok},3) ;; \
-		"test "*" ... FAILED") \
-			_name=$${_line#test }; \
-			$(call __status,error,$${_name% ... FAILED},3) ;; \
-		"test "*" ... ignored") \
-			_name=$${_line#test }; \
-			$(call __status,warning,$${_name% ... ignored},3) ;; \
-	esac; \
-done; \
+KUATIAR_SH_SHORTHANDS=0 sh -c ' \
+	. "$$1"; \
+	printf "%s\n" "$$2" | while IFS= read -r _line; do \
+		case "$$_line" in \
+			"test "*" ... ok") \
+				_name=$${_line#test }; \
+				kuatiar_status -t success -l 3 -- "$${_name% ... ok}" ;; \
+			"test "*" ... FAILED") \
+				_name=$${_line#test }; \
+				kuatiar_status -t error -l 3 -- "$${_name% ... FAILED}" ;; \
+			"test "*" ... ignored") \
+				_name=$${_line#test }; \
+				kuatiar_status -t warning -l 3 -- "$${_name% ... ignored}" ;; \
+		esac; \
+	done \
+' _ "$(KUATIAR_SH)" "$$_out"; \
 if [ "$$_rc" -ne 0 ]; then \
 	printf '%s\n' "$$_out" >&2; \
 	exit "$$_rc"; \

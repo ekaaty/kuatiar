@@ -10,10 +10,10 @@ Kuatiar decouples presentation intent from rendering backends. Applications, bui
 
 Kuatiar is organized as a three-crate Rust workspace backed by hardened multi-language wrappers:
 
-- **`kuatiar-protocols`** (`crates/kuatiar-protocols`): Pure bidirectional JSONL wire contracts (`kuatiar.outputs.v1` and `kuatiar.actions.v1`) with a closed `SemanticToken` vocabulary and zero ANSI or backend rendering dependencies.
+- **`kuatiar-protocols`** (`crates/kuatiar-protocols`): Pure bidirectional JSONL wire contracts (`kuatiar.outputs.v1` and `kuatiar.actions.v1`) with a closed `SemanticType` vocabulary (`default`, `notice`, `info`, `hint`, `success`, `warning`, `error`, `critical`, `debug`) and zero ANSI or backend rendering dependencies.
 - **`kuatiar-cli`** (`crates/kuatiar-cli`): Terminal rendering engine (`ReportEngine`, `ReportOptions`, `ReportProtocol`), 12 DTO-aligned widgets, external pager integration (`PagerWriter`), and XDG/KDE theme management.
 - **`kuatiar`** (`crates/kuatiar`): Native CLI binary and continuous `--pipe` JSONL renderer installed to `$PREFIX/bin/kuatiar`.
-- **Multi-Language Wrappers** (`helpers/`): Drop-in `kuatiar.sh` (POSIX `sh` & Bash with persistent anonymous FD `--pipe` sessions), `kuatiar.mk` (GNU Make), and `Kuatiar.cmake` (CMake).
+- **Multi-Language Wrappers** (`helpers/`): Drop-in `kuatiar.sh` (POSIX `sh` & Bash with persistent FIFO `--pipe` sessions), `kuatiar.mk` (GNU Make), and `Kuatiar.cmake` (CMake).
 
 ---
 
@@ -25,15 +25,15 @@ Kuatiar is organized as a three-crate Rust workspace backed by hardened multi-la
   - `Code` (tinted container with language header tag and optional line numbers)
   - `Badge` (icon-prefixed `badge` and text `label` pills with WCAG contrast)
   - `Status` (severity routing: `error` and `critical` route automatically to `stderr`)
-  - `Alert` (GitHub-Flavored Markdown callouts: `note`, `tip`, `important`, `warning`, `caution`)
-  - `Progress` (linear progress bars with `before`/`after`/`hidden` placement and `ProgressRole::Capacity` gauges)
+  - `Alert` (semantic and GitHub-Flavored Markdown callouts: `note`, `tip`, `important`, `warning`, `caution`)
+  - `Progress` (linear progress bars with `before`/`after`/`hidden` placement and `ProgressRole::Capacity` gauges with `66%`/`90%` threshold bands)
   - `PropertyList` (aligned key-value telemetry pairs)
   - `List` (ordered and unordered hierarchical lists with configurable glyph levels)
   - `Table` (ANSI-aware dynamic column width calculation, alignment, and border styles)
   - `Flow` (horizontal workflow diagrams with directional arrows)
-  - `RawData` (pretty-printed JSON with semantic token syntax highlighting)
+  - `RawData` (pretty-printed JSON with semantic syntax highlighting)
 - **Unified `.theme` & KDE Plasma Support:**
-  - Resolves native `.theme` files (`[General]`, `[Colors]`, `[Styles]`, `[Symbols]`) and imports KDE Plasma `.colors` / `.colorscheme` schemes into `~/.local/share/kuatiar/themes/`, storing the active theme in `~/.config/kuatiar/kuatiar.ini`.
+  - Resolves native `.theme` files (`[General]`, `[Colors]`, `[Styles]`, `[Symbols]`) and imports KDE Plasma `color-schemes/*.colors` schemes into `~/.local/share/kuatiar/themes/`, storing the active theme in `~/.config/kuatiar/kuatiar.ini`.
 - **Adaptive Contrast & Graceful Degradation:**
   - Computes WCAG 2.1 foreground contrast automatically, detects light/dark terminal polarity non-blockingly via `COLORFGBG`, honors `NO_COLOR`, and degrades cleanly to plain text in non-TTY/CI environments.
 
@@ -76,18 +76,18 @@ kuatiar caption -l 1 "Target cluster: production-eu1"
 kuatiar status -t info "Running pre-flight checks..."
 kuatiar status -t success "Cluster health verified"
 
-# Capacity gauges & percentage progress bars
-kuatiar gauge 72 100 -L "Root Volume"
-kuatiar progress 85 -L "Artifact Sync" --soft 70 --hard 90
+# Capacity gauges (with configurable --soft/--hard thresholds) & progress bars
+kuatiar gauge -m 100 -L "Root Volume" --soft 66 --hard 90 72
+kuatiar progress -m 100 -L "Artifact Sync" 85
 
 # Multi-column tables, callouts, code blocks & quotes
-kuatiar table --title "Services" -H "Unit,State,Memory" \
+kuatiar table -L "Services" -H "Unit,State,Memory" \
   -r "api.service|active|128 MiB" \
   -r "worker.service|active|256 MiB"
 
-kuatiar alert -t tip -T "Deployment Ready" -c "All smoke checks passed."
-kuatiar code --lang bash -n "kuatiar --pager auto table -H 'Key,Val' -r 'env=prod'"
-kuatiar quote -c "Edsger W. Dijkstra" "Simplicity is prerequisite for reliability."
+kuatiar alert -t tip -L "Deployment Ready" -C "All smoke checks passed."
+kuatiar code --lang bash -N "kuatiar --pager auto table -H 'Key,Val' -r 'env=prod'"
+kuatiar quote -q "Edsger W. Dijkstra" "Simplicity is prerequisite for reliability."
 ```
 
 ### 2. Theme Management
@@ -116,13 +116,13 @@ KUATIAR_OUTPUT=json kuatiar badge -t success "READY" | kuatiar --pipe
 . /usr/local/share/kuatiar/shell/kuatiar.sh
 
 # Open a persistent anonymous FD connected to a single `kuatiar --pipe` process
-kuatiar.begin
-kuatiar.title -l 0 "Deployment"
-kuatiar.caption "Streaming via FD ${KUATIAR_FD}"
-kuatiar.info "Uploading release bundle..."
-kuatiar.gauge 64 100 -L "Storage"
-kuatiar.success "Deployment finished"
-kuatiar.end
+kuatiar_begin
+kuatiar_title -l 0 -- "Deployment"
+kuatiar_caption -l 1 -- "Streaming via FD ${KUATIAR_FD}"
+kuatiar_info -- "Uploading release bundle..."
+kuatiar_gauge -m 100 -L "Storage" 64
+kuatiar_success -- "Deployment finished"
+kuatiar_end
 ```
 
 ### 5. GNU Make Integration (`kuatiar.mk`)
@@ -154,15 +154,14 @@ __success("Configuration complete" LEVEL 1)
 ### 7. Rust Library (`kuatiar-cli`)
 
 ```rust
-use kuatiar_cli::{Alert, AlertKind, ReportEngine, ReportOptions, Status, Text, Widget};
-use kuatiar_protocols::outputs::v1::StatusKind;
+use kuatiar_cli::{Alert, AlertType, ReportEngine, ReportOptions, Status, StatusType, Text, Widget};
 
 fn main() {
     let mut ui = ReportEngine::new(ReportOptions::new());
     Text::title("Service Report", 0).render(&mut ui);
     Text::caption("Generated by kuatiar-cli", 1).render(&mut ui);
-    Status::new(StatusKind::Success, "All subsystems operational", 1).render(&mut ui);
-    Alert::new(AlertKind::Note, "Zero warnings detected.", true).render(&mut ui);
+    Status::new(StatusType::Success, "All subsystems operational", 1).render(&mut ui);
+    Alert::new(AlertType::Note, "Zero warnings detected.", true).render(&mut ui);
 }
 ```
 
@@ -184,7 +183,10 @@ fn main() {
 ## Development & Quality Gates
 
 ```bash
-# Run formatting, Clippy (-D warnings), ShellCheck, and REUSE license audit
+# Format Rust sources across the workspace
+make fmt
+
+# Run formatting check, Clippy (-D warnings), ShellCheck, and REUSE license audit
 make lint
 
 # Run all linters, Rust workspace tests, and Shell/Make/CMake integration suites

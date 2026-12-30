@@ -108,14 +108,14 @@ pub fn render(ui: &mut ReportEngine) {
         )
         .with_level(2),
     );
-    ui.write_stdout("");
+    ui.render(&Text::body("", 0));
     ui.render(
         &Code::new("systemctl status cron.service --no-pager\njournalctl -u cron.service -n 20")
             .with_language(Some("shell"))
             .with_line_numbers(true)
             .with_level(2),
     );
-    ui.write_stdout("");
+    ui.render(&Text::body("", 0));
 
     ui.render(&Text::title("Running Containers", 1));
     let raw_containers = [

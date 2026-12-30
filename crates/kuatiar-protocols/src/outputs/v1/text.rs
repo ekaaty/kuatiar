@@ -32,6 +32,12 @@ pub struct TextDTO {
     /// terminal ANSI color name, or `#rrggbb` hex override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Optional horizontal rule line style (`"under"`, `"solid"`, `"dashed"`, `"dotted"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+    /// Optional horizontal rule line weight (`"strong"`, `"thin"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<String>,
     #[serde(default)]
     pub uppercase: bool,
 }
@@ -45,6 +51,8 @@ impl TextDTO {
             level: 0,
             semantic_type: None,
             color: None,
+            style: None,
+            weight: None,
             uppercase: false,
         }
     }
@@ -64,6 +72,17 @@ impl TextDTO {
     #[must_use]
     pub fn with_color(mut self, color: impl Into<String>) -> Self {
         self.color = Some(color.into());
+        self
+    }
+
+    #[must_use]
+    pub fn with_rule_styles(
+        mut self,
+        style: Option<impl Into<String>>,
+        weight: Option<impl Into<String>>,
+    ) -> Self {
+        self.style = style.map(Into::into);
+        self.weight = weight.map(Into::into);
         self
     }
 

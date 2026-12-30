@@ -7,7 +7,7 @@
 use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, TableDTO};
 
 use crate::engine::{Reporter, Widget};
-use crate::terminal::{strip_ansi, visible_width};
+use crate::terminal::{sanitize_sgr_only, strip_ansi, visible_width};
 use crate::widgets::text::{render_rule, Text};
 
 #[derive(Debug, Clone)]
@@ -106,8 +106,10 @@ impl<'a> Table<'a> {
                     .collect()
             };
             let line = format_cells(&hdr_cells, widths, self.headers, |cell| {
-                if !rich || cell.contains('\x1b') {
+                if !rich {
                     cell.to_string()
+                } else if cell.contains('\x1b') {
+                    sanitize_sgr_only(cell)
                 } else {
                     reporter.bold(cell, &cfg.header_color)
                 }
@@ -121,7 +123,7 @@ impl<'a> Table<'a> {
                 if !rich {
                     strip_ansi(cell)
                 } else if cell.contains('\x1b') {
-                    cell.to_string()
+                    sanitize_sgr_only(cell)
                 } else {
                     reporter.color(cell, "default")
                 }
@@ -184,15 +186,29 @@ fn compute_column_widths(
 
     let avail = term_width
         .saturating_sub(6 + (cols.saturating_sub(1) * 3))
-        .max(cols * 6);
+        .max(cols * 3);
     let total: usize = max_w.iter().sum();
     if total <= avail {
         return max_w;
     }
-    max_w
+
+    let mut scaled: Vec<usize> = max_w
         .into_iter()
-        .map(|w| ((w * avail) / total).max(6))
-        .collect()
+        .map(|w| ((w * avail) / total).max(3))
+        .collect();
+
+    while scaled.iter().sum::<usize>() > avail {
+        let Some((idx, _)) = scaled
+            .iter()
+            .enumerate()
+            .filter(|(_, &w)| w > 3)
+            .max_by_key(|(_, &w)| w)
+        else {
+            break;
+        };
+        scaled[idx] -= 1;
+    }
+    scaled
 }
 
 fn format_cells<F>(

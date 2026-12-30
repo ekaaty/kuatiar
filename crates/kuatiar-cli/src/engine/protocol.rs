@@ -54,17 +54,21 @@ impl ReportProtocol {
                 level,
                 semantic_type,
                 color,
+                style,
+                weight,
                 uppercase,
             } => {
-                Text::from_parts(
-                    text,
-                    *role,
-                    *level,
-                    *semantic_type,
-                    color.as_deref(),
-                    *uppercase,
-                )
-                .render(reporter);
+                reporter.render(
+                    &Text::from_parts(
+                        text,
+                        *role,
+                        *level,
+                        *semantic_type,
+                        color.as_deref(),
+                        *uppercase,
+                    )
+                    .with_rule_styles(style.as_deref(), weight.as_deref()),
+                );
             }
             OutputDTO::Quote {
                 text,

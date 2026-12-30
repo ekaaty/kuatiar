@@ -15,4 +15,4 @@ pub use colorutils::{
 };
 pub(crate) use colorutils::{parse_hex_rgb, parse_style_expr};
 pub use pager::{PagerMode, PagerWriter};
-pub use termutils::{strip_ansi, visible_width, wrap_visible};
+pub use termutils::{sanitize_sgr_only, strip_ansi, visible_width, wrap_visible};

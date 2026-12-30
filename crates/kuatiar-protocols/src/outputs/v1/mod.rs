@@ -55,6 +55,10 @@ pub enum OutputDTO {
         semantic_type: Option<SemanticType>,
         #[serde(skip_serializing_if = "Option::is_none")]
         color: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        style: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        weight: Option<String>,
         #[serde(default)]
         uppercase: bool,
     },
@@ -189,6 +193,8 @@ impl_output_conv!(
         level,
         semantic_type,
         color,
+        style,
+        weight,
         uppercase
     }
 );

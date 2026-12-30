@@ -163,3 +163,39 @@ fn is_wide_codepoint(cp: u32) -> bool {
         | 0x30000..=0x3fffd
     )
 }
+
+/// Strips all terminal escape sequences except safe CSI SGR (`\x1b[<digits;>m`) styling codes.
+#[must_use]
+pub fn sanitize_sgr_only(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+
+    while !rest.is_empty() {
+        if let Some(after_esc) = rest.strip_prefix('\x1b') {
+            let next_rest = skip_escape_sequence(after_esc);
+            let consumed = rest.len() - next_rest.len();
+            let seq = &rest[..consumed];
+            if is_safe_sgr_sequence(seq) {
+                out.push_str(seq);
+            }
+            rest = next_rest;
+            continue;
+        }
+        let Some(ch) = rest.chars().next() else {
+            break;
+        };
+        if !ch.is_control() || ch == '\t' {
+            out.push(ch);
+        }
+        rest = &rest[ch.len_utf8()..];
+    }
+
+    out
+}
+
+fn is_safe_sgr_sequence(seq: &str) -> bool {
+    let Some(body) = seq.strip_prefix("\x1b[").and_then(|s| s.strip_suffix('m')) else {
+        return false;
+    };
+    body.bytes().all(|b| b.is_ascii_digit() || b == b';')
+}

@@ -81,7 +81,7 @@ pub fn render(ui: &mut ReportEngine) {
         "Telemetry sampled from systemd-hostnamed and /proc/meminfo",
         3,
     ));
-    ui.write_stdout("");
+    ui.render(&Text::body("", 0));
 
     ui.render(
         &Quote::new(
