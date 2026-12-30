@@ -7,8 +7,8 @@
 use kuatiar_cli::{
     Progress, PropertyList, Quote, RawData, ReportEngine, Status, Table, TableStyleConfig, Text,
 };
-use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, PropertyEntry, StatusKind};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, PropertyEntry, StatusType};
+use kuatiar_protocols::SemanticType;
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -29,37 +29,37 @@ pub fn render(ui: &mut ReportEngine) {
         PropertyEntry {
             key: "Static Hostname".into(),
             value: "srv-node01.example.internal".into(),
-            token: Some(SemanticToken::Default),
+            semantic_type: Some(SemanticType::Default),
         },
         PropertyEntry {
             key: "Operat. System".into(),
             value: "Debian GNU/Linux 13 (trixie)".into(),
-            token: None,
+            semantic_type: None,
         },
         PropertyEntry {
             key: "Architecture".into(),
             value: "x86_64".into(),
-            token: None,
+            semantic_type: None,
         },
         PropertyEntry {
             key: "Kernel".into(),
             value: "Linux 6.12.122+deb13-amd64".into(),
-            token: None,
+            semantic_type: None,
         },
         PropertyEntry {
             key: "Processor".into(),
             value: "AMD EPYC 7763 (8 vCPU)".into(),
-            token: Some(SemanticToken::Success),
+            semantic_type: Some(SemanticType::Success),
         },
         PropertyEntry {
             key: "Load".into(),
             value: "0.42 (1m), 0.31 (5m), 0.27 (15m)".into(),
-            token: Some(SemanticToken::Success),
+            semantic_type: Some(SemanticType::Success),
         },
         PropertyEntry {
             key: "Memory".into(),
             value: "7.4GiB used, 24.6GiB avail, 32GiB total".into(),
-            token: Some(SemanticToken::Success),
+            semantic_type: Some(SemanticType::Success),
         },
     ];
     ui.render(&PropertyList::new(&host_props, 2));
@@ -77,7 +77,7 @@ pub fn render(ui: &mut ReportEngine) {
     ui.render(&RawData::new(&snapshot).with_level(3));
     ui.render(&Text::rule(2, None));
     ui.render(&Status::new(
-        StatusKind::Notice,
+        StatusType::Notice,
         "Telemetry sampled from systemd-hostnamed and /proc/meminfo",
         3,
     ));
@@ -124,7 +124,7 @@ pub fn render(ui: &mut ReportEngine) {
             Progress::capacity(8.0, 100.0, None)
                 .with_width(26)
                 .format_inline(&ui.theme, ui.is_rich()),
-            ui.color("8%", "info"),
+            ui.color("8%", "success"),
             "41M / 512M".into(),
         ],
         vec![
@@ -132,7 +132,7 @@ pub fn render(ui: &mut ReportEngine) {
             Progress::capacity(35.0, 100.0, None)
                 .with_width(26)
                 .format_inline(&ui.theme, ui.is_rich()),
-            ui.color("35%", "info"),
+            ui.color("35%", "success"),
             "175G / 500G".into(),
         ],
     ];

@@ -7,7 +7,7 @@
 pub mod actions;
 mod common;
 pub mod outputs;
-mod tokens;
+mod semantics;
 
 pub use common::{ACTION_SCHEMA, OUTPUT_SCHEMA, PROTOCOL_VERSION};
-pub use tokens::SemanticToken;
+pub use semantics::{SemanticKind, SemanticType};

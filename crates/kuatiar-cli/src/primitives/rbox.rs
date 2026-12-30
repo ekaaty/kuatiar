@@ -4,7 +4,7 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 use crate::engine::Reporter;
 use crate::primitives::cell::{Cell, CellStyle};
@@ -57,10 +57,10 @@ impl BoxStyle {
             .max(1)
     }
 
-    /// Builds a tinted left-accent callout box style from a closed `SemanticToken`.
+    /// Builds a tinted left-accent callout box style from a closed `SemanticType`.
     #[must_use]
-    pub fn callout(token: SemanticToken, alpha: f32, indent: usize) -> Self {
-        let tok_name = token.as_str().to_string();
+    pub fn callout(semantic_type: SemanticType, alpha: f32, indent: usize) -> Self {
+        let tok_name = semantic_type.as_str().to_string();
         Self {
             pad_left: 2,
             pad_right: 2,

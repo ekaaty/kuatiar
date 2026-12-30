@@ -30,7 +30,7 @@ include make/test_functions.mk
 export PREFIX
 export SYSCONFDIR
 
-.PHONY: help build debug lint test showcase install uninstall clean
+.PHONY: help build debug fmt lint test showcase install uninstall clean
 
 help:
 	@$(call __title,Available Make Targets:,1)
@@ -38,13 +38,20 @@ help:
 	@$(call __help,\
 		"" \
 		"make build=Compile release binary ($(BIN_SRC))" \
+		"make fmt=Format all workspace Rust files with cargo fmt" \
 		"make check=Run cargo fmt$(comma) clippy (-D warnings)$(comma) and workspace tests" \
-		"make lint=Run cargo fmt$(comma) clippy$(comma) shellcheck$(comma) and reuse lint" \		"make test=Run semantic unit$(comma) integration and helpers test suite" \
+		"make lint=Run cargo fmt$(comma) clippy$(comma) shellcheck$(comma) and reuse lint" \
+		"make test=Run semantic unit$(comma) integration and helpers test suite" \
 		"make showcase=Run interactive visual showcase example" \
 		"make install=Install binary and shell/make/cmake modules" \
 		"make uninstall=Remove installed files from PREFIX" \
 		"make clean=Remove Cargo build artifacts")
 	@echo
+
+fmt:
+	@$(call __info,Formatting workspace Rust sources (cargo fmt)...,1)
+	@$(CARGO) fmt --all
+	@$(call __success,Formatting complete.,1)
 
 build:
 	@$(call __title,Building Kuatiar Release,0)
@@ -69,18 +76,12 @@ test:
 lint:
 	@$(call __title,Static Analysis & Formatting,1)
 	$(call run_linters)
-	@$(call __success,All lints passed.,1)
+	@$(call __success,All lints passed.,2)
 	@echo
 
 check:
 	@$(call __title,Kuatiar Quality Gates,0)
-	@$(call __title,Static Analysis & Formatting,1)
-	$(call run_linters)
-	@echo
-	@$(call __title,Kuatiar Core Tests,1)
-	$(call run_cargo_test)
-	@$(call __title,Helper Integration Tests,1)
-	$(call run_helper_tests)
+	@$(MAKE) --no-print-directory lint test
 	@$(call __success,All quality gates verified.,1)
 	@echo
 

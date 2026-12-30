@@ -15,9 +15,9 @@ const KUATIAR_VERSION: &str = match option_env!("KUATIAR_VERSION") {
 
 #[derive(Parser)]
 #[command(
-    name = "kuatiar",
-    version = KUATIAR_VERSION,
-    about = "Semantic UI protocol and terminal rendering engine for Shell, Make, and CMake"
+name = "kuatiar",
+version = KUATIAR_VERSION,
+about = "Semantic UI protocol and terminal rendering engine for Shell, Make, and CMake"
 )]
 pub struct Cli {
     /// Temporary theme override (name or path to .theme/.colors)
@@ -52,10 +52,12 @@ pub enum Commands {
         action: ThemeAction,
     },
 
-    /// Render text styled with a semantic theme token
+    /// Render text styled with a semantic type or theme/ANSI color
     Color {
-        #[arg(short = 't', long = "token", default_value = "default")]
-        token: String,
+        #[arg(short = 't', long = "type")]
+        kind: Option<String>,
+        #[arg(short = 'c', long = "color")]
+        color: Option<String>,
         #[arg(short = 'b', long)]
         bold: bool,
         #[arg(short = 'n', long)]
@@ -67,7 +69,7 @@ pub enum Commands {
     Title {
         #[arg(short = 'l', long, default_value_t = 0)]
         level: isize,
-        #[arg(short = 'c', long)]
+        #[arg(short = 'c', long = "color")]
         color: Option<String>,
         #[arg(long)]
         no_rule_after: bool,
@@ -78,8 +80,10 @@ pub enum Commands {
     Caption {
         #[arg(short = 'l', long, default_value_t = 1)]
         level: usize,
-        #[arg(short = 't', long = "token")]
-        token: Option<String>,
+        #[arg(short = 't', long = "type")]
+        kind: Option<String>,
+        #[arg(short = 'c', long = "color")]
+        color: Option<String>,
         text: Vec<String>,
     },
 
@@ -96,10 +100,10 @@ pub enum Commands {
     Item {
         #[arg(short = 'l', long, default_value_t = 1)]
         level: usize,
-        #[arg(short = 'n', long)]
-        nested: bool,
-        #[arg(short = 's', long)]
-        symbol: Option<String>,
+        #[arg(short = 'e', long = "embedded")]
+        embedded: bool,
+        #[arg(short = 'i', long = "icon")]
+        icon: Option<String>,
         message: Vec<String>,
     },
 
@@ -107,18 +111,18 @@ pub enum Commands {
     Line {
         #[arg(short = 'l', long, default_value_t = 1)]
         level: isize,
-        #[arg(short = 't', long = "type")]
-        line_type: Option<String>,
-        #[arg(short = 's', long)]
+        #[arg(short = 's', long = "style")]
         style: Option<String>,
-        #[arg(short = 'c', long)]
+        #[arg(short = 'W', long = "weight")]
+        weight: Option<String>,
+        #[arg(short = 'c', long = "color")]
         color: Option<String>,
     },
 
     /// Render a multi-column table (headers comma-separated, rows separated by '|', ',', or '=')
     Table {
-        #[arg(long, default_value = "")]
-        title: String,
+        #[arg(short = 'L', long = "label", default_value = "")]
+        label: String,
         #[arg(short = 'H', long, default_value = "")]
         headers: String,
         #[arg(long)]
@@ -133,7 +137,7 @@ pub enum Commands {
     Code {
         #[arg(long)]
         lang: Option<String>,
-        #[arg(short = 'n', long)]
+        #[arg(short = 'N', long = "line-numbers")]
         line_numbers: bool,
         #[arg(short = 'l', long, default_value_t = 1)]
         level: usize,
@@ -146,52 +150,64 @@ pub enum Commands {
     Quote {
         #[arg(short = 'l', long, default_value_t = 1)]
         level: usize,
-        #[arg(short = 'c', long)]
-        citation: Option<String>,
+        #[arg(short = 'q', long = "quote")]
+        quote: Option<String>,
         text: Vec<String>,
     },
 
-    /// Render a GitHub-Flavored Markdown semantic callout alert
+    /// Render a semantic callout alert
     Alert {
         #[arg(short = 't', long = "type", default_value = "note")]
         kind: String,
-        #[arg(short = 'T', long)]
-        title: Option<String>,
-        #[arg(short = 'c', long)]
+        #[arg(short = 'L', long = "label")]
+        label: Option<String>,
+        #[arg(short = 'C', long = "compact")]
         compact: bool,
+        #[arg(short = 'l', long, default_value_t = 1)]
+        level: usize,
         text: Vec<String>,
     },
 
     /// Render a contrasting pill label
     Label {
-        #[arg(short = 't', long = "token", default_value = "info")]
-        token: String,
+        #[arg(short = 't', long = "type", default_value = "info")]
+        kind: String,
+        #[arg(short = 'c', long = "color")]
+        color: Option<String>,
         text: Vec<String>,
     },
 
     /// Render an icon-prefixed contrasting badge pill
     Badge {
-        #[arg(short = 'i', long, default_value = "✔")]
+        #[arg(short = 'i', long = "icon", default_value = "✔")]
         icon: String,
-        #[arg(short = 't', long = "token", default_value = "success")]
-        token: String,
+        #[arg(short = 't', long = "type", default_value = "success")]
+        kind: String,
+        #[arg(short = 'c', long = "color")]
+        color: Option<String>,
         text: Vec<String>,
     },
 
     /// Render a resource capacity meter gauge (`ProgressRole::Capacity`)
     Gauge {
         value: f64,
-        #[arg(default_value_t = 100.0)]
+        #[arg(short = 'm', long, default_value_t = 100.0)]
         max: f64,
         #[arg(short = 'L', long)]
         label: Option<String>,
         #[arg(short = 'w', long, default_value_t = 24)]
         width: usize,
-        #[arg(short = 't', long = "token", default_value = "info")]
-        token: String,
+        #[arg(short = 't', long = "type", default_value = "success")]
+        kind: String,
+        #[arg(short = 'c', long = "color")]
+        color: Option<String>,
+        #[arg(long, default_value_t = 66.0)]
+        soft: f64,
+        #[arg(long, default_value_t = 90.0)]
+        hard: f64,
     },
 
-    /// Render a percentage progress bar with optional threshold bands
+    /// Render a percentage progress bar
     Progress {
         value: f64,
         #[arg(short = 'm', long, default_value_t = 100.0)]
@@ -204,12 +220,10 @@ pub enum Commands {
         embedded: bool,
         #[arg(short = 'w', long, default_value_t = 24)]
         width: usize,
-        #[arg(short = 't', long = "token", default_value = "highlight")]
-        token: String,
-        #[arg(long)]
-        soft: Option<f64>,
-        #[arg(long)]
-        hard: Option<f64>,
+        #[arg(short = 't', long = "type")]
+        kind: Option<String>,
+        #[arg(short = 'c', long = "color")]
+        color: Option<String>,
     },
 
     /// Render a horizontal workflow diagram
@@ -274,7 +288,7 @@ pub fn build_engine(cli: &Cli) -> ReportEngine {
     let mut engine = ReportEngine::new(opts);
     if let Some(msg) = pending_warn {
         engine.render(&kuatiar_cli::Status::new(
-            kuatiar_protocols::outputs::v1::StatusKind::Warning,
+            kuatiar_protocols::outputs::v1::StatusType::Warning,
             &msg,
             1,
         ));

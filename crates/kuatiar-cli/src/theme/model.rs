@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 use owo_colors::Style;
 use thiserror::Error;
 
@@ -70,18 +70,18 @@ impl Theme {
     }
 
     #[must_use]
-    pub fn color_for_token(&self, token: SemanticToken) -> &str {
-        self.get(token.as_str(), "#fcfcfc")
+    pub fn color_for_type(&self, semantic_type: SemanticType) -> &str {
+        self.get(semantic_type.as_str(), "#fcfcfc")
     }
 
     #[must_use]
-    pub fn style_for_token(&self, token: SemanticToken) -> Style {
-        self.resolve_style(token.as_str())
+    pub fn style_for_type(&self, semantic_type: SemanticType) -> Style {
+        self.resolve_style(semantic_type.as_str())
     }
 
     #[must_use]
-    pub fn parse_semantic_token(raw: &str, fallback: SemanticToken) -> SemanticToken {
-        SemanticToken::from_name(raw).unwrap_or(fallback)
+    pub fn parse_semantic_type(raw: &str, fallback: SemanticType) -> SemanticType {
+        SemanticType::from_name(raw).unwrap_or(fallback)
     }
 
     /// Ensures the `default` foreground color remains legible against the host terminal background.

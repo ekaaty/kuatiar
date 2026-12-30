@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use kuatiar_cli::{Badge, Flow, List, PercentPlacement, Progress, ReportEngine, Text};
 use kuatiar_protocols::outputs::v1::{FlowNode, ListEntry};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 pub fn render(ui: &mut ReportEngine) {
     ui.render(&Text::title("Release Pipeline", 1));
@@ -18,42 +18,39 @@ pub fn render(ui: &mut ReportEngine) {
         ListEntry {
             text: "Verify workspace formatting and clippy gates".into(),
             nested: false,
-            token: Some(SemanticToken::Success),
+            semantic_type: Some(SemanticType::Success),
         },
         ListEntry {
             text: "Sync artifact bundle to staging registry".into(),
             nested: false,
-            token: Some(SemanticToken::Success),
+            semantic_type: Some(SemanticType::Success),
         },
     ];
 
     ui.render(&Text::title("Pipeline Checklist", 2));
     ui.render(&List::unordered(&checklist, 3).with_symbol(Some("✔")));
-    //ui.write_stdout("");
-
-    //ui.render(&Status::new(StatusKind::Info, "Release Workflow:", 2));
     ui.render(&Text::title("Release Workflow", 2));
 
     let mut nodes = [
         FlowNode {
             id: "1".into(),
             label: "Lint".into(),
-            token: SemanticToken::Gray,
+            semantic_type: SemanticType::Default,
         },
         FlowNode {
             id: "2".into(),
             label: "Unit Tests".into(),
-            token: SemanticToken::Gray,
+            semantic_type: SemanticType::Default,
         },
         FlowNode {
             id: "3".into(),
             label: "Building".into(),
-            token: SemanticToken::Gray,
+            semantic_type: SemanticType::Default,
         },
         FlowNode {
             id: "4".into(),
             label: "Release".into(),
-            token: SemanticToken::Gray,
+            semantic_type: SemanticType::Default,
         },
     ];
 
@@ -67,11 +64,11 @@ pub fn render(ui: &mut ReportEngine) {
     let mut rendered_lines = 0usize;
 
     for (idx, stage_label) in stages.iter().enumerate() {
-        nodes[idx].token = SemanticToken::Warning;
+        nodes[idx].semantic_type = SemanticType::Warning;
 
         for pct in [0.0, 25.0, 50.0, 75.0, 100.0] {
             if pct >= 100.0 {
-                nodes[idx].token = SemanticToken::Success;
+                nodes[idx].semantic_type = SemanticType::Success;
             }
 
             if !ui.is_rich() && pct < 100.0 {
@@ -90,24 +87,22 @@ pub fn render(ui: &mut ReportEngine) {
                 ui.render(
                     &Progress::new(100.0, 100.0, Some(&padded))
                         .with_placement(PercentPlacement::After)
-                        .with_token(SemanticToken::Success)
+                        .with_type(SemanticType::Success)
                         .with_embedded(true),
                 );
             }
 
             let active_padded = format!("{stage_label:<14}");
-            let active_tok = if pct >= 100.0 {
-                SemanticToken::Success
+            let mut bar = Progress::new(pct, 100.0, Some(&active_padded))
+                .with_placement(PercentPlacement::After)
+                .with_embedded(true);
+            if pct >= 100.0 {
+                bar = bar.with_type(SemanticType::Success);
             } else {
-                SemanticToken::Highlight
-            };
+                bar = bar.with_color("highlight");
+            }
             ui.write_stdout_raw("      ");
-            ui.render(
-                &Progress::new(pct, 100.0, Some(&active_padded))
-                    .with_placement(PercentPlacement::After)
-                    .with_token(active_tok)
-                    .with_embedded(true),
-            );
+            ui.render(&bar);
 
             rendered_lines = 3 + idx + 1;
 
@@ -119,9 +114,13 @@ pub fn render(ui: &mut ReportEngine) {
     }
 
     ui.write_stdout("");
-    ui.render(&Text::rule(1, Some(SemanticToken::Border)).with_rule_styles(Some("solid"), None));
+    ui.render(
+        &Text::rule(1, None)
+            .with_color("border")
+            .with_rule_styles(Some("solid"), None),
+    );
     ui.write_stdout("");
     ui.write_stdout_raw("    Status: ");
-    ui.render(&Badge::new("✔", "WORKFLOW DONE", SemanticToken::Success));
+    ui.render(&Badge::new("✔", "WORKFLOW DONE", SemanticType::Success));
     ui.write_stdout("");
 }

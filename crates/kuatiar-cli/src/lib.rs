@@ -1,5 +1,8 @@
 //! @file lib.rs
-//! @brief Minimal public library exports for the Kuatiar Rust terminal rendering engine.
+//! @brief Public library exports for the Kuatiar terminal rendering engine.
+//!
+//! Non-terminal frontends (such as `kuatiar-qml`) must depend solely on `kuatiar-protocols`
+//! rather than `kuatiar-cli` so presentation semantics remain decoupled from terminal I/O.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -21,11 +24,11 @@ pub use primitives::{
     TextAlign,
 };
 pub use terminal::{
-    contrast_foreground, is_light_hex, parse_style_expr, rgb_to_hex, strip_ansi, visible_width,
-    wrap_visible, PagerMode, PagerWriter, TerminalBackground,
+    contrast_foreground, is_ansi_color_name, is_light_hex, is_valid_color_spec, rgb_to_hex,
+    strip_ansi, visible_width, wrap_visible, AnsiColor, PagerMode, PagerWriter, TerminalBackground,
 };
 pub use theme::{SymbolSet, Theme, ThemeError, MAX_THEME_BYTES};
 pub use widgets::{
-    Alert, AlertKind, Badge, Code, Flow, List, PercentPlacement, Progress, PropertyList, Quote,
-    RawData, Status, Table, TableStyleConfig, Text,
+    Alert, AlertType, Badge, Code, Flow, List, PercentPlacement, Progress, PropertyList, Quote,
+    RawData, Status, StatusType, Table, TableStyleConfig, Text,
 };

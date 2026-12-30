@@ -52,6 +52,8 @@ define run_linters
 	$(call __info,Checking POSIX sh & Bash wrappers (shellcheck)...,2); \
 	shellcheck -s sh helpers/shell/kuatiar.sh; \
 	shellcheck -s bash helpers/shell/kuatiar.sh tests/test_shell.sh; \
+	shellcheck -s dash helpers/shell/kuatiar.sh tests/test_shell.sh; \
+	shellcheck -s ash helpers/shell/kuatiar.sh tests/test_shell.sh; \
 fi
 @if command -v reuse >/dev/null 2>&1; then \
 	$(call __info,Auditing SPDX & REUSE license compliance (reuse lint)...,2); \

@@ -6,12 +6,12 @@
 
 use kuatiar_protocols::actions::v1::{ActionEnvelope, CommandDTO};
 use kuatiar_protocols::outputs::v1::{BadgeDTO, OutputEnvelope};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 use serde_json::Value;
 
 #[test]
 fn flattened_tags_sit_at_top_level_of_envelopes() {
-    let out_env = OutputEnvelope::new(BadgeDTO::label("LIVE", SemanticToken::Success))
+    let out_env = OutputEnvelope::new(BadgeDTO::label("LIVE", SemanticType::Success))
         .with_id("b1")
         .with_correlation_id("c1");
     let out_val: Value = serde_json::to_value(&out_env).expect("to_value OutputEnvelope");
@@ -53,7 +53,7 @@ fn malformed_and_unknown_variants_fail_cleanly() {
     let missing_action_id = r#"{"schema":"kuatiar.actions.v1","action":"command","name":"ping"}"#;
     assert!(serde_json::from_str::<ActionEnvelope>(missing_action_id).is_err());
 
-    let invalid_token =
-        r##"{"schema":"kuatiar.outputs.v1","event":"badge","text":"X","token":"#ff00ff"}"##;
-    assert!(serde_json::from_str::<OutputEnvelope>(invalid_token).is_err());
+    let invalid_type =
+        r##"{"schema":"kuatiar.outputs.v1","event":"badge","text":"X","type":"#ff00ff"}"##;
+    assert!(serde_json::from_str::<OutputEnvelope>(invalid_type).is_err());
 }

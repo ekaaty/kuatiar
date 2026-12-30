@@ -7,14 +7,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::common::default_level;
-use crate::tokens::SemanticToken;
+use crate::semantics::SemanticType;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PropertyEntry {
     pub key: String,
     pub value: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub token: Option<SemanticToken>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub semantic_type: Option<SemanticType>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

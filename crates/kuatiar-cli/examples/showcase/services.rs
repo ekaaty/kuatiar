@@ -5,18 +5,18 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_cli::{
-    Alert, AlertKind, Code, ReportEngine, Row, RowSource, RowStyle, Span, SpanRole, Table,
+    Alert, AlertType, Code, ReportEngine, Row, RowSource, RowStyle, Span, SpanRole, Table,
     TableStyleConfig, Text,
 };
 use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 fn highlight_container_name(ui: &ReportEngine, full_name: &str) -> String {
     let parts: Vec<&str> = full_name.split('-').collect();
     if parts.len() == 3 {
         let spans = [
             Span::new(format!("{}-", parts[0]), SpanRole::Plain),
-            Span::from_token(parts[1], SemanticToken::Warning),
+            Span::from_type(parts[1], SemanticType::Warning),
             Span::new(format!("-{}", parts[2]), SpanRole::Plain),
         ];
         return Row::new(RowSource::Spans(&spans, &ui.theme), RowStyle::default())
@@ -29,7 +29,7 @@ fn highlight_container_status(ui: &ReportEngine, status: &str) -> String {
     if let Some((prefix, rest)) = status.split_once("healthy") {
         let spans = [
             Span::new(prefix, SpanRole::Plain),
-            Span::from_token("healthy", SemanticToken::Success),
+            Span::from_type("healthy", SemanticType::Success),
             Span::new(rest, SpanRole::Plain),
         ];
         return Row::new(RowSource::Spans(&spans, &ui.theme), RowStyle::default())
@@ -102,7 +102,7 @@ pub fn render(ui: &mut ReportEngine) {
 
     ui.render(
         &Alert::new(
-            AlertKind::Caution,
+            AlertType::Caution,
             "Unit `cron.service` is in failed state. Run diagnostic commands below:",
             true,
         )

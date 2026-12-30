@@ -5,7 +5,6 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, TableDTO};
-use kuatiar_protocols::SemanticToken;
 
 use crate::engine::{Reporter, Widget};
 use crate::terminal::{strip_ansi, visible_width};
@@ -14,10 +13,10 @@ use crate::widgets::text::{render_rule, Text};
 #[derive(Debug, Clone)]
 pub struct TableStyleConfig {
     pub title_level: isize,
-    pub title_token: SemanticToken,
-    pub header_token: SemanticToken,
+    pub title_color: String,
+    pub header_color: String,
     pub header_line: String,
-    pub border_token: SemanticToken,
+    pub border_color: String,
     pub top_border: String,
     pub bottom_border: String,
 }
@@ -26,10 +25,10 @@ impl Default for TableStyleConfig {
     fn default() -> Self {
         Self {
             title_level: 2,
-            title_token: SemanticToken::Title1,
-            header_token: SemanticToken::Title0,
+            title_color: "title_1".to_string(),
+            header_color: "title_0".to_string(),
             header_line: "thin".to_string(),
-            border_token: SemanticToken::Border,
+            border_color: "border".to_string(),
             top_border: "strong".to_string(),
             bottom_border: "strong".to_string(),
         }
@@ -76,19 +75,14 @@ impl<'a> Table<'a> {
         TableDTO::new(self.title, self.headers.to_vec(), self.rows.to_vec())
     }
 
-    fn emit_rule(
-        reporter: &mut (impl Reporter + ?Sized),
-        rich: bool,
-        token: SemanticToken,
-        style: &str,
-    ) {
-        if style.is_empty() || style == "none" {
+    fn emit_rule(reporter: &mut (impl Reporter + ?Sized), rich: bool, color: &str, weight: &str) {
+        if weight.is_empty() || weight == "none" {
             return;
         }
         if rich {
-            render_rule(reporter, 1, Some(token), Some("solid"), Some(style));
+            render_rule(reporter, 1, None, Some(color), Some("solid"), Some(weight));
         } else {
-            render_rule(reporter, 1, None, None, Some(style));
+            render_rule(reporter, 1, None, None, None, Some(weight));
         }
     }
 
@@ -97,7 +91,7 @@ impl<'a> Table<'a> {
         let cfg = &self.style;
 
         if rich {
-            Self::emit_rule(reporter, true, cfg.border_token, &cfg.top_border);
+            Self::emit_rule(reporter, true, &cfg.border_color, &cfg.top_border);
         } else {
             reporter.write_stdout("");
         }
@@ -115,11 +109,11 @@ impl<'a> Table<'a> {
                 if !rich || cell.contains('\x1b') {
                     cell.to_string()
                 } else {
-                    reporter.bold(cell, cfg.header_token.as_str())
+                    reporter.bold(cell, &cfg.header_color)
                 }
             });
             reporter.write_stdout(&format!("    {line}"));
-            Self::emit_rule(reporter, rich, cfg.border_token, &cfg.header_line);
+            Self::emit_rule(reporter, rich, &cfg.border_color, &cfg.header_line);
         }
 
         for row in self.rows {
@@ -135,7 +129,7 @@ impl<'a> Table<'a> {
             reporter.write_stdout(&format!("    {line}"));
         }
 
-        Self::emit_rule(reporter, rich, cfg.border_token, &cfg.bottom_border);
+        Self::emit_rule(reporter, rich, &cfg.border_color, &cfg.bottom_border);
         if rich {
             reporter.write_stdout("");
         }
@@ -156,7 +150,7 @@ impl Widget for Table<'_> {
         if !self.title.is_empty() {
             let lvl = self.style.title_level.max(1);
             Text::subtitle(self.title, -lvl)
-                .with_token(self.style.title_token)
+                .with_color(&self.style.title_color)
                 .with_uppercase(true)
                 .render(reporter);
         }

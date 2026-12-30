@@ -7,11 +7,11 @@
 use std::collections::HashMap;
 
 use kuatiar_protocols::outputs::v1::{
-    AlertDTO, AlertKind, BadgeDTO, CodeDTO, ColAlign, ColumnSpec, FlowDTO, FlowEdge, FlowNode,
+    AlertDTO, AlertType, BadgeDTO, CodeDTO, ColAlign, ColumnSpec, FlowDTO, FlowEdge, FlowNode,
     ListDTO, ListEntry, OutputDTO, OutputEnvelope, ProgressDTO, PropertyEntry, PropertyListDTO,
-    QuoteDTO, RawDataDTO, StateDTO, StateScope, StatusDTO, StatusKind, TableDTO, TextDTO, TextRole,
+    QuoteDTO, RawDataDTO, StateDTO, StateScope, StatusDTO, StatusType, TableDTO, TextDTO, TextRole,
 };
-use kuatiar_protocols::{SemanticToken, OUTPUT_SCHEMA};
+use kuatiar_protocols::{SemanticType, OUTPUT_SCHEMA};
 use serde_json::{json, Value};
 
 #[test]
@@ -24,7 +24,7 @@ fn roundtrip_all_output_dtos() {
         OutputEnvelope::new(
             TextDTO::new("System Overview", TextRole::Title)
                 .with_level(0)
-                .with_token(SemanticToken::Title0)
+                .with_color("title_0")
                 .with_uppercase(true),
         )
         .with_id("txt_1"),
@@ -38,27 +38,30 @@ fn roundtrip_all_output_dtos() {
                 .with_line_numbers(true)
                 .with_level(2),
         ),
-        OutputEnvelope::new(BadgeDTO::badge("✔", "READY", SemanticToken::Success)),
-        OutputEnvelope::new(BadgeDTO::label("BETA", SemanticToken::Info)),
-        OutputEnvelope::new(StatusDTO::new(StatusKind::Info, "Syncing...", 1)),
+        OutputEnvelope::new(BadgeDTO::badge("✔", "READY", SemanticType::Success)),
+        OutputEnvelope::new(BadgeDTO::label("BETA", SemanticType::Info).with_color("highlight")),
+        OutputEnvelope::new(StatusDTO::new(StatusType::Info, "Syncing...", 1)),
         OutputEnvelope::new(AlertDTO::new(
-            AlertKind::Warning,
+            AlertType::Warning,
             Some("DISK".to_string()),
             "Low free space",
             false,
         )),
-        OutputEnvelope::new(ProgressDTO::new(
-            Some(50.0),
-            100.0,
-            Some("Build".to_string()),
-            SemanticToken::Highlight,
-        ))
+        OutputEnvelope::new(
+            ProgressDTO::new(
+                Some(50.0),
+                100.0,
+                Some("Build".to_string()),
+                SemanticType::Default,
+            )
+            .with_color("highlight"),
+        )
         .with_id("job_build"),
         OutputEnvelope::new(PropertyListDTO::new(
             vec![PropertyEntry {
                 key: "Host".to_string(),
                 value: "node01".to_string(),
-                token: Some(SemanticToken::Warning),
+                semantic_type: Some(SemanticType::Warning),
             }],
             1,
         )),
@@ -66,7 +69,7 @@ fn roundtrip_all_output_dtos() {
             vec![ListEntry {
                 text: "First step".to_string(),
                 nested: false,
-                token: None,
+                semantic_type: None,
             }],
             1,
         )),
@@ -90,12 +93,12 @@ fn roundtrip_all_output_dtos() {
                 FlowNode {
                     id: "a".to_string(),
                     label: "Lint".to_string(),
-                    token: SemanticToken::Success,
+                    semantic_type: SemanticType::Success,
                 },
                 FlowNode {
                     id: "b".to_string(),
                     label: "Test".to_string(),
-                    token: SemanticToken::Highlight,
+                    semantic_type: SemanticType::Info,
                 },
             ],
             vec![FlowEdge {
@@ -117,7 +120,7 @@ fn roundtrip_all_output_dtos() {
 }
 
 #[test]
-fn roundtrip_raw_data_non_object_and_legacy_alias() {
+fn roundtrip_raw_data_non_object_payloads() {
     let payloads = [
         Value::Null,
         json!(42),
@@ -135,11 +138,6 @@ fn roundtrip_raw_data_non_object_and_legacy_alias() {
         let parsed: OutputEnvelope = serde_json::from_str(&raw).expect("deserialize RawData");
         assert_eq!(env, parsed);
     }
-
-    let legacy = r#"{"schema":"kuatiar.outputs.v1","event":"json","payload":[10,20,30]}"#;
-    let parsed: OutputEnvelope = serde_json::from_str(legacy).expect("parse legacy alias");
-    let extracted = RawDataDTO::try_from(parsed.payload).expect("extract RawDataDTO");
-    assert_eq!(extracted.payload, json!([10, 20, 30]));
 }
 
 #[test]
@@ -150,6 +148,6 @@ fn state_scope_defaults_to_ephemeral_and_try_from_rejects_mismatch() {
     assert_eq!(state.scope, StateScope::Ephemeral);
     assert!(state.merge);
 
-    let dto = OutputDTO::from(BadgeDTO::label("OK", SemanticToken::Success));
+    let dto = OutputDTO::from(BadgeDTO::label("OK", SemanticType::Success));
     assert!(TextDTO::try_from(dto).is_err());
 }

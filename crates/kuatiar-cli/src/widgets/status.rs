@@ -4,14 +4,15 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::outputs::v1::{StatusDTO, StatusKind};
+use kuatiar_protocols::outputs::v1::StatusDTO;
+pub use kuatiar_protocols::outputs::v1::StatusType;
 
 use crate::engine::{Reporter, Widget};
 use crate::primitives::{Row, RowSource, RowStyle, Span};
 
 #[derive(Debug, Clone)]
 pub struct Status<'a> {
-    pub kind: StatusKind,
+    pub kind: StatusType,
     pub message: &'a str,
     pub level: usize,
     pub stderr: bool,
@@ -19,7 +20,7 @@ pub struct Status<'a> {
 
 impl<'a> Status<'a> {
     #[must_use]
-    pub fn new(kind: StatusKind, message: &'a str, level: usize) -> Self {
+    pub fn new(kind: StatusType, message: &'a str, level: usize) -> Self {
         Self {
             kind,
             message,
@@ -34,26 +35,12 @@ impl<'a> Status<'a> {
     }
 
     #[must_use]
-    pub fn from_parts(kind: StatusKind, message: &'a str, level: usize, stderr: bool) -> Self {
+    pub fn from_parts(kind: StatusType, message: &'a str, level: usize, stderr: bool) -> Self {
         Self {
             kind,
             message,
             level,
             stderr,
-        }
-    }
-
-    #[must_use]
-    pub fn parse_kind(raw: &str) -> StatusKind {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "notice" | "noti" => StatusKind::Notice,
-            "hint" => StatusKind::Hint,
-            "completed" | "done" | "success" | "succ" => StatusKind::Success,
-            "warning" | "warn" => StatusKind::Warning,
-            "error" => StatusKind::Error,
-            "critical" | "crit" => StatusKind::Critical,
-            "debug" | "dbg" => StatusKind::Debug,
-            _ => StatusKind::Info,
         }
     }
 
@@ -72,10 +59,10 @@ impl Widget for Status<'_> {
             return;
         }
 
-        let token = self.kind.token();
+        let sem_type = self.kind.semantic_type();
         let glyph = reporter.theme().symbols.status(self.kind);
-        let marker_span = Span::bold_token(glyph, token);
-        let msg_span = Span::from_token(format!(" {}", self.message), token);
+        let marker_span = Span::bold_type(glyph, sem_type);
+        let msg_span = Span::from_type(format!(" {}", self.message), sem_type);
 
         let rendered = Row::new(
             RowSource::Spans(&[marker_span, msg_span], reporter.theme()),

@@ -4,7 +4,7 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 use owo_colors::{DynColors, Style};
 
 use crate::terminal::{contrast_foreground, parse_hex_rgb, visible_width};
@@ -44,8 +44,8 @@ impl CellStyle {
     }
 
     #[must_use]
-    pub fn from_token(token: SemanticToken, contrast_bg: bool) -> Self {
-        Self::new(token.as_str(), contrast_bg)
+    pub fn from_type(semantic_type: SemanticType, contrast_bg: bool) -> Self {
+        Self::new(semantic_type.as_str(), contrast_bg)
     }
 
     #[must_use]

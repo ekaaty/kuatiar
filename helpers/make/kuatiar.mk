@@ -1,5 +1,5 @@
 # @file kuatiar.mk
-# @brief GNU Make semantic UI module delegating to `kuatiar.sh` (0.10.0).
+# @brief GNU Make semantic UI module delegating to kuatiar.sh.
 #
 # SPDX-FileCopyrightText: 2026 Christian Tosta
 # SPDX-License-Identifier: Apache-2.0
@@ -29,7 +29,7 @@ define find_bin
 $(shell command -v $(1) 2>/dev/null || ([ -x "$(HOME)/.local/bin/$(1)" ] && echo "$(HOME)/.local/bin/$(1)"))
 endef
 
-# Styled inline or line text ($(1)=text, $(2)=token, $(3)=bold, $(4)=no_newline)
+# Styled inline or line text ($(1)=text, $(2)=color, $(3)=bold, $(4)=no_newline)
 define __color
 $(if $(wildcard $(KUATIAR_SH)),$(shell KUATIAR_SH_SHORTHANDS=0 sh -c '. "$$1"; shift; kuatiar_color "$$@"' _ "$(KUATIAR_SH)" $(call _kuatiar_sh_quote,$(if $(3),bold ,)$(or $(2),default)) $(call _kuatiar_sh_quote,$(1)))$(if $(4),,$(shell printf '\n')),$(1))
 endef
@@ -49,14 +49,14 @@ define __caption
 $(call _kuatiar_sh_exec,kuatiar_caption -l $(call _kuatiar_sh_quote,$(or $(2),1)) -- "$(1)",printf '  %s\n' "$(1)")
 endef
 
-# Horizontal separator rule ($(1)=level, $(2)=type, $(3)=style, $(4)=color)
+# Horizontal separator rule ($(1)=level, $(2)=style, $(3)=weight, $(4)=color)
 define __line
-$(call _kuatiar_sh_exec,kuatiar_line -l $(call _kuatiar_sh_quote,$(or $(1),1)) $(if $(2),-t $(call _kuatiar_sh_quote,$(2))) $(if $(3),-s $(call _kuatiar_sh_quote,$(3))) $(if $(4),-c $(call _kuatiar_sh_quote,$(4))),printf '  ----------------------------------------\n')
+$(call _kuatiar_sh_exec,kuatiar_line -l $(call _kuatiar_sh_quote,$(or $(1),1)) $(if $(2),-s $(call _kuatiar_sh_quote,$(2))) $(if $(3),-W $(call _kuatiar_sh_quote,$(3))) $(if $(4),-c $(call _kuatiar_sh_quote,$(4))),printf '  ----------------------------------------\n')
 endef
 
-# Bulleted list items ($(1)=text, $(2)=level, $(3)=custom_glyph)
+# Bulleted list items ($(1)=text, $(2)=level, $(3)=custom_icon)
 define __item
-$(call _kuatiar_sh_exec,kuatiar_item -l $(call _kuatiar_sh_quote,$(or $(2),1)) $(if $(3),-s $(call _kuatiar_sh_quote,$(3))) -- "$(1)",printf '    ▪ %s\n' "$(1)")
+$(call _kuatiar_sh_exec,kuatiar_item -l $(call _kuatiar_sh_quote,$(or $(2),1)) $(if $(3),-i $(call _kuatiar_sh_quote,$(3))) -- "$(1)",printf '    ▪ %s\n' "$(1)")
 endef
 
 # Semantic status routing ($(1)=kind, $(2)=message, $(3)=level)
@@ -69,14 +69,14 @@ define __help
 $(call _kuatiar_sh_exec,kuatiar_help $(1),printf '  %s\n' $(1))
 endef
 
-# Resource capacity gauge ($(1)=value, $(2)=max, $(3)=label, $(4)=token)
+# Resource capacity gauge ($(1)=value, $(2)=max, $(3)=label, $(4)=type)
 define __gauge
-$(call _kuatiar_sh_exec,kuatiar_gauge $(call _kuatiar_sh_quote,$(or $(1),0)) $(call _kuatiar_sh_quote,$(or $(2),100)) $(if $(3),-L "$(3)") -t $(call _kuatiar_sh_quote,$(or $(4),info)),printf '  %s: %s/%s\n' "$(or $(3),Gauge)" $(call _kuatiar_sh_quote,$(or $(1),0)) $(call _kuatiar_sh_quote,$(or $(2),100)))
+$(call _kuatiar_sh_exec,kuatiar_gauge -m $(call _kuatiar_sh_quote,$(or $(2),100)) $(if $(3),-L $(call _kuatiar_sh_quote,$(3))) -t $(call _kuatiar_sh_quote,$(or $(4),success)) -- $(call _kuatiar_sh_quote,$(or $(1),0)),printf '  %s: %s/%s\n' "$(or $(3),Gauge)" $(call _kuatiar_sh_quote,$(or $(1),0)) $(call _kuatiar_sh_quote,$(or $(2),100)))
 endef
 
-# Percentage progress bar ($(1)=value, $(2)=label, $(3)=token)
+# Percentage progress bar ($(1)=value, $(2)=label, $(3)=color)
 define __progress
-$(call _kuatiar_sh_exec,kuatiar_progress $(call _kuatiar_sh_quote,$(or $(1),0)) $(if $(2),-L "$(2)") -t $(call _kuatiar_sh_quote,$(or $(3),highlight)),printf '  %s: %s%%\n' "$(or $(2),Progress)" $(call _kuatiar_sh_quote,$(or $(1),0)))
+$(call _kuatiar_sh_exec,kuatiar_progress $(if $(2),-L $(call _kuatiar_sh_quote,$(2))) $(if $(3),-c $(call _kuatiar_sh_quote,$(3))) -- $(call _kuatiar_sh_quote,$(or $(1),0)),printf '  %s: %s%%\n' "$(or $(2),Progress)" $(call _kuatiar_sh_quote,$(or $(1),0)))
 endef
 
 # Custom inline titles & recipe progress helpers

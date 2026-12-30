@@ -6,15 +6,14 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::common::default_highlight;
-use crate::tokens::SemanticToken;
+use crate::semantics::SemanticType;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlowNode {
     pub id: String,
     pub label: String,
-    #[serde(default = "default_highlight")]
-    pub token: SemanticToken,
+    #[serde(rename = "type", default)]
+    pub semantic_type: SemanticType,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

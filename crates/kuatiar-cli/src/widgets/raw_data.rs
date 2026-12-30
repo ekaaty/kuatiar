@@ -92,7 +92,7 @@ impl<T: Serialize> Widget for RawData<'_, T> {
     fn render(&self, reporter: &mut (impl Reporter + ?Sized)) {
         if let Err(err) = self.try_render(reporter) {
             crate::widgets::status::Status::new(
-                kuatiar_protocols::outputs::v1::StatusKind::Error,
+                kuatiar_protocols::outputs::v1::StatusType::Error,
                 &format!("Failed to serialize JSON payload: {err}"),
                 1,
             )

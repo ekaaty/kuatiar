@@ -7,9 +7,11 @@
 mod common;
 
 use common::{json_engine, plain_engine, rich_engine};
-use kuatiar_cli::{Alert, AlertKind, Badge, Flow, List, PropertyList, Status, OUTPUT_SCHEMA};
-use kuatiar_protocols::outputs::v1::{FlowNode, ListEntry, PropertyEntry, StatusKind};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_cli::{
+    Alert, AlertType, Badge, Flow, List, PropertyList, Status, StatusType, OUTPUT_SCHEMA,
+};
+use kuatiar_protocols::outputs::v1::{FlowNode, ListEntry, PropertyEntry};
+use kuatiar_protocols::SemanticType;
 use serde_json::Value;
 
 #[test]
@@ -20,12 +22,12 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
         ListEntry {
             text: "Top bullet".to_string(),
             nested: false,
-            token: None,
+            semantic_type: None,
         },
         ListEntry {
             text: "Nested bullet".to_string(),
             nested: true,
-            token: None,
+            semantic_type: None,
         },
     ];
     ui.render(&List::unordered(&entries, 1));
@@ -33,7 +35,7 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
     let flagged = [ListEntry {
         text: "Flagged item".to_string(),
         nested: false,
-        token: None,
+        semantic_type: None,
     }];
     ui.render(&List::unordered(&flagged, 1).with_symbol(Some("⚑")));
 
@@ -41,21 +43,23 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
         ListEntry {
             text: "First".to_string(),
             nested: false,
-            token: None,
+            semantic_type: None,
         },
         ListEntry {
             text: "Second".to_string(),
             nested: false,
-            token: None,
+            semantic_type: None,
         },
     ];
     ui.render(&List::ordered(&ordered, 1));
 
-    ui.render(&Status::new(StatusKind::Info, "Info on stdout", 1));
-    ui.render(&Status::new(StatusKind::Success, "Success on stdout", 1));
-    ui.render(&Status::new(StatusKind::Warning, "Warning on stdout", 1));
-    ui.render(&Status::new(StatusKind::Error, "Error on stderr", 1));
-    ui.render(&Status::new(StatusKind::Critical, "Critical on stderr", 1));
+    ui.render(&Status::new(StatusType::Notice, "Notice on stdout", 1));
+    ui.render(&Status::new(StatusType::Info, "Info on stdout", 1));
+    ui.render(&Status::new(StatusType::Hint, "Hint on stdout", 1));
+    ui.render(&Status::new(StatusType::Success, "Success on stdout", 1));
+    ui.render(&Status::new(StatusType::Warning, "Warning on stdout", 1));
+    ui.render(&Status::new(StatusType::Error, "Error on stderr", 1));
+    ui.render(&Status::new(StatusType::Critical, "Critical on stderr", 1));
 
     let stdout_str = out.as_string();
     let stderr_str = err.as_string();
@@ -66,7 +70,9 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
         "⚑ Flagged item",
         "1. First",
         "2. Second",
+        "▪ Notice on stdout",
         "▪ Info on stdout",
+        "⟡ Hint on stdout",
         "✔ Success on stdout",
         "✱ Warning on stdout",
     ] {
@@ -78,38 +84,58 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
 
     assert!(stderr_str.contains("✖ Error on stderr"));
     assert!(stderr_str.contains("▲ Critical on stderr"));
+
+    // Rich mode renders distinct ANSI color sequences for notice, info, and hint
+    let (mut rich_ui, rich_out, _) = rich_engine(60);
+    rich_ui.render(&Status::new(StatusType::Notice, "Sample", 1));
+    rich_ui.render(&Status::new(StatusType::Info, "Sample", 1));
+    rich_ui.render(&Status::new(StatusType::Hint, "Sample", 1));
+    let rich_sample = rich_out.as_string();
+    let rich_lines: Vec<&str> = rich_sample.lines().collect();
+    assert_eq!(rich_lines.len(), 3);
+    assert_ne!(rich_lines[0], rich_lines[1]);
+    assert_ne!(rich_lines[1], rich_lines[2]);
+    assert_ne!(rich_lines[0], rich_lines[2]);
 }
 
 #[test]
 fn alerts_and_badges_in_rich_plain_and_json_modes() {
     let (mut rich_ui, rich_out, _) = rich_engine(48);
     rich_ui.render(&Alert::new(
-        AlertKind::Warning,
+        AlertType::Warning,
         "Check disk space before upgrade.",
         false,
     ));
-    rich_ui.render(&Alert::new(AlertKind::Tip, "Inline tip message.", true));
+    rich_ui.render(&Alert::new(AlertType::Tip, "Inline tip message.", true));
     let rich_str = rich_out.as_string();
     assert!(rich_str.contains("WARNING"));
     assert!(rich_str.contains("TIP"));
 
-    let (mut plain_ui, plain_out, _) = plain_engine(60);
-    plain_ui.render(&Badge::label("BETA", SemanticToken::Info));
-    plain_ui.render(&Badge::new("✔", "READY", SemanticToken::Success));
-    plain_ui.render(&Alert::new(AlertKind::Note, "Plain alert", true));
+    let (mut plain_ui, plain_out, plain_err) = plain_engine(60);
+    plain_ui.render(&Badge::label("BETA", SemanticType::Info));
+    plain_ui.render(&Badge::new("✔", "READY", SemanticType::Success));
+    plain_ui.render(&Alert::new(AlertType::Note, "Plain alert", true));
+    plain_ui.render(&Alert::new(AlertType::Note, "Indented alert", true).with_level(3));
+    plain_ui.render(&Alert::new(AlertType::Caution, "Direct stderr alert", true));
+
     let plain_str = plain_out.as_string();
+    let plain_err_str = plain_err.as_string();
     assert!(plain_str.contains("[ BETA ]"));
     assert!(plain_str.contains("[ ✔ READY ]"));
-    assert!(plain_str.contains("[NOTE] Plain alert"));
+    assert!(plain_str.contains("  ▎  [NOTE] Plain alert"));
+    assert!(plain_str.contains("      ▎  [NOTE] Indented alert"));
+    assert!(!plain_str.contains("Direct stderr alert"));
+    assert_eq!(plain_err_str.matches("Direct stderr alert").count(), 1);
     assert!(!plain_str.contains('\x1b'));
 
     let (mut json_ui, json_out, _) = json_engine(60);
-    json_ui.render(&Alert::new(AlertKind::Caution, "Critical failure", false));
+    json_ui.render(&Alert::new(AlertType::Caution, "Critical failure", false).with_level(2));
     let parsed: Value =
         serde_json::from_str(json_out.as_string().trim()).expect("valid JSONL alert");
     assert_eq!(parsed["schema"], OUTPUT_SCHEMA);
     assert_eq!(parsed["event"], "alert");
-    assert_eq!(parsed["kind"], "caution");
+    assert_eq!(parsed["type"], "caution");
+    assert_eq!(parsed["level"], 2);
     assert_eq!(parsed["stderr"], true);
 }
 
@@ -121,17 +147,17 @@ fn flow_and_property_list_rendering() {
         FlowNode {
             id: "1".into(),
             label: "Init".into(),
-            token: SemanticToken::Success,
+            semantic_type: SemanticType::Success,
         },
         FlowNode {
             id: "2".into(),
             label: "Verify".into(),
-            token: SemanticToken::Success,
+            semantic_type: SemanticType::Success,
         },
         FlowNode {
             id: "3".into(),
             label: "Done".into(),
-            token: SemanticToken::Highlight,
+            semantic_type: SemanticType::Default,
         },
     ];
     ui.render(&Flow::new(Some("Pipeline:"), &nodes));
@@ -139,7 +165,7 @@ fn flow_and_property_list_rendering() {
     let props = [PropertyEntry {
         key: "Host".into(),
         value: "node01".into(),
-        token: Some(SemanticToken::Info),
+        semantic_type: Some(SemanticType::Info),
     }];
     ui.render(&PropertyList::new(&props, 1));
 

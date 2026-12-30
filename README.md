@@ -200,7 +200,6 @@ make showcase
 
 - **Manual Page:** `man 1 kuatiar` ([`man/kuatiar.1`](man/kuatiar.1))
 - **Security Policy & CWE Metrics:** [`SECURITY.md`](SECURITY.md)
-- **Privacy Policy:** [`PRIVACY.md`](PRIVACY.md)
 - **Repository:** `https://github.com/ekaaty/kuatiar`
 
 ---

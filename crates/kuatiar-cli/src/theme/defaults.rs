@@ -1,12 +1,12 @@
 //! @file defaults.rs
-//! @brief Built-in semantic fallback palette and typographic modifiers when no external color scheme is active.
+//! @brief Built-in semantic and structural fallback palette when no external color scheme is active.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
 pub const MAX_THEME_BYTES: usize = 65_536;
 
-pub const DEFAULT_PALETTE: [(&str, &str); 30] = [
+pub const DEFAULT_PALETTE: [(&str, &str); 25] = [
     ("default", "#fcfcfc"),
     ("bg_normal", "#232629"),
     ("bg_alt", "#31363b"),
@@ -24,22 +24,17 @@ pub const DEFAULT_PALETTE: [(&str, &str); 30] = [
     ("title_3", "#3daee9"),
     ("title_4", "#3daee9"),
     ("title_5", "#a1a9b1"),
+    ("notice", "#1abc9c"),
     ("info", "#1d99f3"),
+    ("hint", "#5c7cfa"),
     ("success", "#27ae60"),
     ("warning", "#f67400"),
     ("error", "#da4453"),
     ("critical", "#da4453"),
     ("debug", "#9b59b6"),
-    ("red", "#da4453"),
-    ("green", "#27ae60"),
-    ("yellow", "#f67400"),
-    ("blue", "#1d99f3"),
-    ("magenta", "#9b59b6"),
-    ("cyan", "#3daee9"),
-    ("white", "#fcfcfc"),
 ];
 
-pub const STYLE_DEFAULTS: [(&str, &str); 21] = [
+pub const STYLE_DEFAULTS: [(&str, &str); 23] = [
     ("default", "none"),
     ("gray", "none"),
     ("muted", "none"),
@@ -55,7 +50,9 @@ pub const STYLE_DEFAULTS: [(&str, &str); 21] = [
     ("title_3", "dim"),
     ("title_4", "dim"),
     ("title_5", "dim"),
+    ("notice", "none"),
     ("info", "none"),
+    ("hint", "none"),
     ("success", "bold"),
     ("warning", "bold"),
     ("error", "bold"),
@@ -63,7 +60,7 @@ pub const STYLE_DEFAULTS: [(&str, &str); 21] = [
     ("debug", "italic"),
 ];
 
-pub const SYMBOL_DEFAULTS: [(&str, &str); 28] = [
+pub const SYMBOL_DEFAULTS: [(&str, &str); 35] = [
     ("title_0", "❱❱❱"),
     ("title_1", "❱❱"),
     ("title_2", "❱"),
@@ -87,9 +84,16 @@ pub const SYMBOL_DEFAULTS: [(&str, &str); 28] = [
     ("status_error", "✖"),
     ("status_critical", "▲"),
     ("status_debug", "❖"),
+    ("alert_notice", "▪"),
+    ("alert_info", "ℹ"),
+    ("alert_hint", "⟡"),
+    ("alert_success", "✔"),
+    ("alert_warning", "▲"),
+    ("alert_error", "✖"),
+    ("alert_critical", "▲"),
+    ("alert_debug", "❖"),
     ("alert_note", "ℹ"),
     ("alert_tip", "✦"),
     ("alert_important", "⚑"),
-    ("alert_warning", "▲"),
     ("alert_caution", "✖"),
 ];

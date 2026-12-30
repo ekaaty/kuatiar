@@ -53,7 +53,7 @@ Modern coding agents navigate repositories via text search (`grep`), AST/LSP sym
 - **Privilege & Configuration Isolation (CWE-732):** Strictly separate privileged (`UID 0`) system paths (`/etc/<project>/`, `/var/lib/<project>/`) from unprivileged user configuration (`~/.config/<project>/`, XDG Base Directories). Never trust unprivileged inputs in privileged execution paths.
 - **Filesystem & Permissions Hygiene:** Create sensitive directories with `0700` (or `0750` for system daemons) and sensitive files with `0600` (or `0640`). Validate ownership and permissions before reading security-critical configs, and perform atomic writes (`write temp -> fsync -> rename`).
 - **Systemd Service Sandboxing:** When shipping `systemd` unit files for daemons or background workers, apply defense-in-depth directives (`ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `CapabilityBoundingSet=`, `RestrictAddressFamilies=`, `SystemCallFilter=`).
-- **Privacy by Default & Redaction ([`PRIVACY.md`](../PRIVACY.md)):** Maintain zero-telemetry local execution. Never add outbound telemetry, analytics, or unredacted PII/credentials (session tokens, private keys) in logs without explicit maintainer approval and a corresponding update to `PRIVACY.md` (purposes, legal basis, and retention schedule under LGPD/GDPR).
+- **Privacy by Default & Redaction (optional [`PRIVACY.md`](../PRIVACY.md)):** Maintain zero-telemetry local execution. Never add outbound telemetry, analytics, or unredacted PII/credentials (session tokens, private keys) in logs without explicit maintainer approval and a corresponding update, if applicable, to `PRIVACY.md` (purposes, legal basis, and retention schedule under LGPD/GDPR).
 
 ---
 

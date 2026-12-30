@@ -16,7 +16,7 @@ kuatiar \- semantic UI protocol and terminal rendering engine for Shell, Make, a
 .SH DESCRIPTION
 .B kuatiar
 is a cross-language semantic terminal rendering engine and bidirectional JSONL UI protocol consumer written in Rust.
-It provides hierarchical titles, secondary microcopy captions, horizontal rules, operational status routing, ordered/unordered lists, contrasting pill badges, thin linear progress bars, capacity gauges, horizontal workflow diagrams, syntax-labeled fenced code blocks, vertical-accent blockquotes, GitHub-Flavored Markdown callout alerts, dynamic multi-column tables, and syntax-highlighted JSON output.
+It provides hierarchical titles, secondary microcopy captions, horizontal rules, operational status routing, ordered/unordered lists, contrasting pill badges, thin linear progress bars, capacity gauges, horizontal workflow diagrams, syntax-labeled fenced code blocks, vertical-accent blockquotes, semantic callout alerts, dynamic multi-column tables, and syntax-highlighted JSON output.
 .PP
 In interactive TrueColor terminals,
 .B kuatiar
@@ -137,9 +137,13 @@ Hierarchy depth from
 (default:
 .BR 0 ).
 .TP
-.BR \-c ", " \-\-color " " \fITOKEN\fR
-Override the semantic color token (e.g.,
-.BR title_0 ", " info ", " success ", " warning ).
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Override the theme palette key (e.g.,
+.BR title_0 ", " highlight ", " muted ),
+terminal ANSI color name (e.g.,
+.BR blue ", " cyan ),
+or hex color
+.RI ( #rrggbb ).
 .TP
 .B \-\-no\-rule\-after
 Omit the horizontal rule below the heading, rendering it as a subtitle.
@@ -153,8 +157,12 @@ Render muted secondary microcopy for helper hints, metadata, or footnotes.
 Indentation level (default:
 .BR 1 ).
 .TP
-.BR \-t ", " \-\-token " " \fITOKEN\fR
-Semantic color token override (default:
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Semantic criticality type
+.RB ( notice ", " info ", " hint ", " success ", " warning ", " error ", " critical ", or " debug ).
+.TP
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Theme palette key, ANSI color name, or hex override (default:
 .BR muted ).
 .RE
 .TP
@@ -166,24 +174,28 @@ Render a horizontal separator rule spanning the available terminal width.
 Hierarchy and indentation level (default:
 .BR 1 ).
 .TP
-.BR \-t ", " \-\-type " " \fILINE_TYPE\fR
+.BR \-s ", " \-\-style " " \fISTYLE\fR
 Line pattern:
 .BR under ", " solid ", " dashed ", or " dotted .
 .TP
-.BR \-s ", " \-\-style " " \fISTYLE\fR
+.BR \-W ", " \-\-weight " " \fIWEIGHT\fR
 Line weight:
 .BR strong " or " thin .
 .TP
-.BR \-c ", " \-\-color " " \fITOKEN\fR
-Semantic color token override.
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Theme palette key, ANSI color name, or hex override.
 .RE
 .TP
 .BI "color " [OPTIONS]\ [TEXT]...
-Print inline text styled with a semantic theme token.
+Print inline text styled with a semantic type, theme color key, ANSI color, or hex value.
 .RS
 .TP
-.BR \-t ", " \-\-token " " \fITOKEN\fR
-Semantic color token (default:
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Semantic criticality type
+.RB ( notice ", " info ", " hint ", " success ", " warning ", " error ", " critical ", or " debug ).
+.TP
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Theme palette key, terminal ANSI color name, or hex value (default:
 .BR default ).
 .TP
 .BR \-b ", " \-\-bold
@@ -194,14 +206,14 @@ Suppress the trailing newline.
 .RE
 .TP
 .BI "quote " [OPTIONS]\ [TEXT]...
-Render an indented blockquote with a vertical left accent bar and optional citation.
+Render an indented blockquote with a vertical left accent bar and optional attribution.
 .RS
 .TP
 .BR \-l ", " \-\-level " " \fILEVEL\fR
 Indentation level (default:
 .BR 1 ).
 .TP
-.BR \-c ", " \-\-citation " " \fICITATION\fR
+.BR \-q ", " \-\-quote " " \fIATTRIBUTION\fR
 Attribution line rendered below the quote.
 .RE
 .TP
@@ -212,7 +224,7 @@ Render a tinted fenced code block container with optional language tag and line 
 .BI \-\-lang " LANG"
 Language identifier displayed in the top-right header tag.
 .TP
-.BR \-n ", " \-\-line\-numbers
+.BR \-N ", " \-\-line\-numbers
 Prepend a muted line-number gutter.
 .TP
 .BR \-l ", " \-\-level " " \fILEVEL\fR
@@ -231,12 +243,12 @@ and
 .B critical
 messages are automatically routed to
 .BR stderr ;
-all other kinds are written to
+all other types are written to
 .BR stdout .
 .RS
 .TP
-.BR \-t ", " \-\-type " " \fIKIND\fR
-Status severity:
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Semantic severity type:
 .BR notice ", " info " (default), " hint ", " success ", " warning ", " error ", " critical ", or " debug .
 .TP
 .BR \-l ", " \-\-level " " \fILEVEL\fR
@@ -252,32 +264,36 @@ Render a bulleted list entry using the theme's configurable bullet vocabulary.
 Indentation level (default:
 .BR 1 ).
 .TP
-.BR \-n ", " \-\-nested
-Indent one level deeper as a sub-item.
+.BR \-e ", " \-\-embedded
+Indent one level deeper as a nested sub-item.
 .TP
-.BR \-s ", " \-\-symbol " " \fISYMBOL\fR
+.BR \-i ", " \-\-icon " " \fIICON\fR
 Custom marker glyph overriding the theme's level bullet.
 .RE
 .TP
 .BI "alert " [OPTIONS]\ [TEXT]...
-Render a GitHub-Flavored Markdown semantic callout box.
-.B warning
-and
-.B caution
+Render a semantic callout box.
+.B error ", " critical ", and " caution
 alerts route to
 .B stderr
 by default.
 .RS
 .TP
-.BR \-t ", " \-\-type " " \fIKIND\fR
-Callout kind:
-.BR note " (default), " tip ", " important ", " warning ", or " caution .
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Callout semantic type:
+.BR notice ", " info ", " hint ", " success ", " warning ", " error ", " critical ", " debug ,
+or GitHub-Flavored Markdown aliases
+.BR note " (default), " tip ", " important ", and " caution .
 .TP
-.BR \-T ", " \-\-title " " \fITITLE\fR
-Custom header title overriding the default callout label.
+.BR \-L ", " \-\-label " " \fILABEL\fR
+Custom header label overriding the default callout heading.
 .TP
-.BR \-c ", " \-\-compact
+.BR \-C ", " \-\-compact
 Render the header and body inline on the first line.
+.TP
+.BR \-l ", " \-\-level " " \fILEVEL\fR
+Indentation level (default:
+.BR 1 ).
 .RE
 .SS Badges, Gauges & Progress
 .TP
@@ -285,9 +301,12 @@ Render the header and body inline on the first line.
 Render a contrasting pill label with automatic WCAG foreground contrast.
 .RS
 .TP
-.BR \-t ", " \-\-token " " \fITOKEN\fR
-Background semantic token (default:
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Semantic criticality type (default:
 .BR info ).
+.TP
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Optional theme palette key, ANSI color name, or hex override.
 .RE
 .TP
 .BI "badge " [OPTIONS]\ [TEXT]...
@@ -298,19 +317,23 @@ Render an icon-prefixed contrasting badge pill.
 Leading glyph (default:
 .BR ✔ ).
 .TP
-.BR \-t ", " \-\-token " " \fITOKEN\fR
-Background semantic token (default:
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Semantic criticality type (default:
 .BR success ).
+.TP
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Optional theme palette key, ANSI color name, or hex override.
 .RE
 .TP
-.BI "gauge " [OPTIONS]\ \fIVALUE\fR\ [\fIMAX\fR]
+.BI "gauge " [OPTIONS]\ \fIVALUE\fR
 Render a thin resource capacity meter
 .RI ( ProgressRole::Capacity )
-with automatic warning (70%) and error (90%) threshold bands.
-.I MAX
-defaults to
-.BR 100 .
+with automatic warning (66%) and error (90%) threshold bands.
 .RS
+.TP
+.BR \-m ", " \-\-max " " \fIMAX\fR
+Maximum capacity value corresponding to 100% (default:
+.BR 100 ).
 .TP
 .BR \-L ", " \-\-label " " \fILABEL\fR
 Optional prefix label.
@@ -319,9 +342,24 @@ Optional prefix label.
 Meter width in columns (default:
 .BR 24 ).
 .TP
-.BR \-t ", " \-\-token " " \fITOKEN\fR
-Base semantic color token below thresholds (default:
-.BR info ).
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Base semantic type below thresholds (default:
+.BR success ).
+.TP
+.BI \-\-soft " PERCENT"
+Percentage threshold at which the fill switches to
+.B warning
+(default:
+.BR 66 ).
+.TP
+.BI \-\-hard " PERCENT"
+Percentage threshold at which the fill switches to
+.B error
+(default:
+.BR 90 ).
+.TP
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Optional theme palette key, ANSI color name, or hex override.
 .RE
 .TP
 .BI "progress " [OPTIONS]\ \fIVALUE\fR
@@ -346,17 +384,13 @@ Omit the default 2-space leading margin for inline or table embedding.
 Bar width in columns (default:
 .BR 24 ).
 .TP
-.BR \-t ", " \-\-token " " \fITOKEN\fR
-Fill semantic color token (default:
+.BR \-t ", " \-\-type " " \fITYPE\fR
+Optional semantic criticality type
+.RB ( notice ", " info ", " hint ", " success ", " warning ", " error ", " critical ", or " debug ).
+.TP
+.BR \-c ", " \-\-color " " \fICOLOR\fR
+Fill theme palette key, ANSI color name, or hex override (default:
 .BR highlight ).
-.TP
-.BI \-\-soft " PERCENT"
-Percentage threshold at which the fill switches to
-.BR warning .
-.TP
-.BI \-\-hard " PERCENT"
-Percentage threshold at which the fill switches to
-.BR error .
 .RE
 .SS Structured Data & Workflows
 .TP
@@ -364,7 +398,7 @@ Percentage threshold at which the fill switches to
 Render a dynamically sized multi-column table with ANSI-aware column width calculation.
 .RS
 .TP
-.BI \-\-title " TITLE"
+.BR \-L ", " \-\-label " " \fILABEL\fR
 Optional section subtitle above the table.
 .TP
 .BR \-H ", " \-\-headers " " \fIHEADERS\fR
@@ -373,9 +407,9 @@ Comma-separated column header names.
 .B \-\-no\-borders
 Omit horizontal top, header, and bottom separator rules.
 .TP
-.BI \-\-key\-color " TOKEN"
+.BI \-\-key\-color " COLOR"
 Highlight the first column in bold using
-.IR TOKEN .
+.IR COLOR .
 .TP
 .BR \-r ", " \-\-row " " \fIROW\fR
 Add a data row (may be repeated). Columns may be delimited by
@@ -465,7 +499,7 @@ Command completed successfully.
 Runtime error (e.g., missing theme file, configuration I/O error, or invalid JSON payload).
 .TP
 .B 2
-Invalid command-line syntax or missing subcommand /
+Invalid command-line syntax, unknown semantic type/color, or missing subcommand /
 .B \-\-pipe
 flag.
 .SH EXAMPLES
@@ -477,8 +511,8 @@ kuatiar title \-l 0 "Release Pipeline"
 kuatiar caption \-l 1 "Target environment: production-eu1"
 kuatiar status \-t info "Checking cluster capacity..."
 kuatiar gauge 72 100 \-L "Root Volume"
-kuatiar table \-\-title "Services" \-H "Unit,State" \-r "api|running" \-r "worker|running"
-kuatiar alert \-t tip \-T "Done" \-c "All health checks passed."
+kuatiar table \-L "Services" \-H "Unit,State" \-r "api|running" \-r "worker|running"
+kuatiar alert \-t tip \-L "Done" \-C \-l 1 "All health checks passed."
 .fi
 .RE
 .PP
@@ -494,6 +528,6 @@ KUATIAR_OUTPUT=json kuatiar badge \-t success "READY" | kuatiar \-\-pipe
 .SH AUTHOR
 Written by Christian Tosta.
 .SH LICENSE
-Licensed under Apache-2.0 or MIT (code/scripts) and CC-BY-4.0 (documentation).
+Licensed under Apache-2.0 and CC-BY-4.0 (documentation).
 .SH SEE ALSO
 .BR less (1)

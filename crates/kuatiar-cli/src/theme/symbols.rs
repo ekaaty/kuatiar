@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use kuatiar_protocols::outputs::v1::{AlertKind, StatusKind};
+use kuatiar_protocols::outputs::v1::{AlertType, StatusType};
 
 use crate::theme::defaults::SYMBOL_DEFAULTS;
 
@@ -90,28 +90,35 @@ impl SymbolSet {
     }
 
     #[must_use]
-    pub fn status(&self, kind: StatusKind) -> &str {
+    pub fn status(&self, kind: StatusType) -> &str {
         let key = match kind {
-            StatusKind::Notice => "status_notice",
-            StatusKind::Info => "status_info",
-            StatusKind::Hint => "status_hint",
-            StatusKind::Success => "status_success",
-            StatusKind::Warning => "status_warning",
-            StatusKind::Error => "status_error",
-            StatusKind::Critical => "status_critical",
-            StatusKind::Debug => "status_debug",
+            StatusType::Notice => "status_notice",
+            StatusType::Info => "status_info",
+            StatusType::Hint => "status_hint",
+            StatusType::Success => "status_success",
+            StatusType::Warning => "status_warning",
+            StatusType::Error => "status_error",
+            StatusType::Critical => "status_critical",
+            StatusType::Debug => "status_debug",
         };
         self.get(key, "▪")
     }
 
     #[must_use]
-    pub fn alert(&self, kind: AlertKind) -> &str {
+    pub fn alert(&self, kind: AlertType) -> &str {
         let key = match kind {
-            AlertKind::Note => "alert_note",
-            AlertKind::Tip => "alert_tip",
-            AlertKind::Important => "alert_important",
-            AlertKind::Warning => "alert_warning",
-            AlertKind::Caution => "alert_caution",
+            AlertType::Notice => "alert_notice",
+            AlertType::Info => "alert_info",
+            AlertType::Hint => "alert_hint",
+            AlertType::Success => "alert_success",
+            AlertType::Warning => "alert_warning",
+            AlertType::Error => "alert_error",
+            AlertType::Critical => "alert_critical",
+            AlertType::Debug => "alert_debug",
+            AlertType::Note => "alert_note",
+            AlertType::Tip => "alert_tip",
+            AlertType::Important => "alert_important",
+            AlertType::Caution => "alert_caution",
         };
         self.get(key, "ℹ")
     }
