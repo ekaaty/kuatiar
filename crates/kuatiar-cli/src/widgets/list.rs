@@ -5,10 +5,9 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::{ListDTO, ListEntry};
-use kuatiar_protocols::SemanticToken;
 
 use crate::engine::{Reporter, Widget};
-use crate::primitives::{Row, RowSource, RowStyle, Span};
+use crate::primitives::{Row, RowSource, RowStyle, Span, SpanRole};
 use crate::theme::symbols::MISC_NONE;
 
 #[derive(Debug, Clone)]
@@ -108,9 +107,10 @@ impl Widget for List<'_> {
                 continue;
             }
 
-            let tok = entry.token.unwrap_or(SemanticToken::Gray);
-            let marker_span = Span::bold_token(&marker, tok);
-            let msg_span = Span::from_token(format!(" {}", entry.text), tok);
+            let tok = entry.semantic_type.map_or("gray", |t| t.as_str());
+            let mut marker_span = Span::new(&marker, SpanRole::Token(tok.to_string()));
+            marker_span.style.cell.bold = true;
+            let msg_span = Span::new(format!(" {}", entry.text), SpanRole::Token(tok.to_string()));
 
             let rendered = Row::new(
                 RowSource::Spans(&[marker_span, msg_span], reporter.theme()),

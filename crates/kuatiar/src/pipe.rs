@@ -6,8 +6,7 @@
 
 use std::io::{self, BufRead, Read};
 
-use kuatiar_cli::{ReportEngine, ReportProtocol, Status};
-use kuatiar_protocols::outputs::v1::StatusKind;
+use kuatiar_cli::{ReportEngine, ReportProtocol, Status, StatusType};
 
 const MAX_PIPE_EVENT_BYTES: u64 = 65_536;
 
@@ -29,7 +28,7 @@ pub fn run_pipe(engine: &mut ReportEngine) {
         }
         if buf.len() as u64 > MAX_PIPE_EVENT_BYTES {
             engine.render(&Status::new(
-                StatusKind::Error,
+                StatusType::Error,
                 "Pipe event exceeded 64 KiB limit",
                 1,
             ));
@@ -51,11 +50,11 @@ pub fn run_pipe(engine: &mut ReportEngine) {
 
         match ReportProtocol::ingest_line(engine, trimmed) {
             Ok(_) => {}
-            Err(err) if err.starts_with("Unsupported pipe protocol schema") => {
-                engine.render(&Status::new(StatusKind::Error, &err, 1));
+            Err(err) if trimmed.starts_with('{') => {
+                engine.render(&Status::new(StatusType::Error, &err, 1));
             }
             Err(_) => {
-                engine.render(&Status::new(StatusKind::Info, trimmed, 1));
+                engine.render(&Status::new(StatusType::Info, trimmed, 1));
             }
         }
     }

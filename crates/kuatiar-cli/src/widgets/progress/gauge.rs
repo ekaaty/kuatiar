@@ -4,8 +4,6 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::SemanticToken;
-
 use crate::primitives::{CellStyle, Row};
 use crate::theme::symbols::{LINE_CHAR_SOLID_STRONG, LINE_CHAR_SOLID_THIN};
 use crate::theme::Theme;
@@ -15,7 +13,7 @@ pub(super) fn render_gauge(
     use_rich: bool,
     width: usize,
     ratio: f64,
-    token: SemanticToken,
+    color_key: &str,
 ) -> String {
     let (fill_glyph, empty_glyph) = if use_rich {
         (LINE_CHAR_SOLID_STRONG, LINE_CHAR_SOLID_THIN)
@@ -28,8 +26,8 @@ pub(super) fn render_gauge(
         fill_glyph,
         empty_glyph,
         false,
-        CellStyle::from_token(token, false),
-        CellStyle::from_token(SemanticToken::Border, false),
+        CellStyle::new(color_key, false),
+        CellStyle::new("border", false),
     )
     .render(theme, use_rich)
 }

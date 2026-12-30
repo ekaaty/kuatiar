@@ -4,10 +4,13 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read;
 use std::path::PathBuf;
 
 use crate::theme::ThemeError;
+
+pub const MAX_CONFIG_BYTES: u64 = 16_384;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KuatiarConfig {
@@ -33,7 +36,17 @@ impl KuatiarConfig {
         let Some(path) = Self::config_path() else {
             return Self::default();
         };
-        let Ok(content) = fs::read_to_string(path) else {
+        let Ok(file) = File::open(path) else {
+            return Self::default();
+        };
+        let mut buf = Vec::new();
+        let Ok(bytes_read) = file.take(MAX_CONFIG_BYTES + 1).read_to_end(&mut buf) else {
+            return Self::default();
+        };
+        if bytes_read as u64 > MAX_CONFIG_BYTES {
+            return Self::default();
+        }
+        let Ok(content) = String::from_utf8(buf) else {
             return Self::default();
         };
         Self::from_ini_str(&content)

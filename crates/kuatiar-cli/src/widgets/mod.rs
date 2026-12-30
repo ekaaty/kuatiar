@@ -17,7 +17,7 @@ mod status;
 mod table;
 mod text;
 
-pub use alert::{Alert, AlertKind};
+pub use alert::{Alert, AlertType};
 pub use badge::Badge;
 pub use code::Code;
 pub use flow::Flow;
@@ -26,6 +26,6 @@ pub use progress::{PercentPlacement, Progress};
 pub use property_list::PropertyList;
 pub use quote::Quote;
 pub use raw_data::RawData;
-pub use status::Status;
+pub use status::{Status, StatusType};
 pub use table::{Table, TableStyleConfig};
 pub use text::Text;

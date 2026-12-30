@@ -24,10 +24,10 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::common::{default_highlight, default_level, default_max, default_true};
-use crate::tokens::SemanticToken;
+use crate::common::{default_level, default_max, default_true};
+use crate::semantics::SemanticType;
 
-pub use alert::{AlertDTO, AlertKind};
+pub use alert::{AlertDTO, AlertType};
 pub use badge::BadgeDTO;
 pub use code::CodeDTO;
 pub use envelope::OutputEnvelope;
@@ -38,7 +38,7 @@ pub use property_list::{PropertyEntry, PropertyListDTO};
 pub use quote::QuoteDTO;
 pub use raw_data::RawDataDTO;
 pub use state::{StateDTO, StateScope};
-pub use status::{StatusDTO, StatusKind};
+pub use status::{StatusDTO, StatusType};
 pub use table::{ColAlign, ColumnSpec, TableDTO};
 pub use text::{TextDTO, TextRole};
 
@@ -51,8 +51,14 @@ pub enum OutputDTO {
         role: TextRole,
         #[serde(default)]
         level: isize,
+        #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+        semantic_type: Option<SemanticType>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        token: Option<SemanticToken>,
+        color: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        style: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        weight: Option<String>,
         #[serde(default)]
         uppercase: bool,
     },
@@ -76,11 +82,14 @@ pub enum OutputDTO {
         text: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         icon: Option<String>,
-        #[serde(default)]
-        token: SemanticToken,
+        #[serde(rename = "type", default)]
+        semantic_type: SemanticType,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
     },
     Status {
-        kind: StatusKind,
+        #[serde(rename = "type")]
+        kind: StatusType,
         message: String,
         #[serde(default = "default_level")]
         level: usize,
@@ -88,12 +97,15 @@ pub enum OutputDTO {
         stderr: bool,
     },
     Alert {
-        kind: AlertKind,
+        #[serde(rename = "type")]
+        kind: AlertType,
         #[serde(skip_serializing_if = "Option::is_none")]
         title: Option<String>,
         text: String,
         #[serde(default)]
         compact: bool,
+        #[serde(default = "default_level")]
+        level: usize,
         #[serde(default)]
         stderr: bool,
     },
@@ -108,8 +120,10 @@ pub enum OutputDTO {
         percent: Option<u32>,
         #[serde(skip_serializing_if = "Option::is_none")]
         label: Option<String>,
-        #[serde(default = "default_highlight")]
-        token: SemanticToken,
+        #[serde(rename = "type", default)]
+        semantic_type: SemanticType,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
     },
     PropertyList {
         entries: Vec<PropertyEntry>,
@@ -138,8 +152,9 @@ pub enum OutputDTO {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         edges: Vec<FlowEdge>,
     },
-    #[serde(alias = "json")]
-    RawData { payload: Value },
+    RawData {
+        payload: Value,
+    },
     State {
         #[serde(default)]
         scope: StateScope,
@@ -176,7 +191,10 @@ impl_output_conv!(
         text,
         role,
         level,
-        token,
+        semantic_type,
+        color,
+        style,
+        weight,
         uppercase
     }
 );
@@ -197,7 +215,15 @@ impl_output_conv!(
         level
     }
 );
-impl_output_conv!(BadgeDTO, Badge { text, icon, token });
+impl_output_conv!(
+    BadgeDTO,
+    Badge {
+        text,
+        icon,
+        semantic_type,
+        color
+    }
+);
 impl_output_conv!(
     StatusDTO,
     Status {
@@ -214,6 +240,7 @@ impl_output_conv!(
         title,
         text,
         compact,
+        level,
         stderr
     }
 );
@@ -225,7 +252,8 @@ impl_output_conv!(
         max,
         percent,
         label,
-        token
+        semantic_type,
+        color
     }
 );
 impl_output_conv!(PropertyListDTO, PropertyList { entries, level });

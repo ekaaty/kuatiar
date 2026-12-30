@@ -1,99 +1,8 @@
-//! @file terminal/utils.rs
-//! @brief Terminal color, typographic style expression parser, WCAG contrast, and ANSI-aware width helpers.
+//! @file terminal/termutils.rs
+//! @brief ANSI-aware terminal visible width calculation, escape stripping, and line wrapping.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
-
-use owo_colors::{AnsiColors, DynColors, Style};
-
-#[must_use]
-pub fn rgb_to_hex(val: &str) -> Option<String> {
-    if val.starts_with('#') {
-        return Some(val.to_string());
-    }
-    let parts: Vec<&str> = val.split(',').collect();
-    if parts.len() != 3 && parts.len() != 4 {
-        return None;
-    }
-    let r: u8 = parts[0].trim().parse().ok()?;
-    let g: u8 = parts[1].trim().parse().ok()?;
-    let b: u8 = parts[2].trim().parse().ok()?;
-    Some(format!("#{r:02x}{g:02x}{b:02x}"))
-}
-
-#[must_use]
-pub(crate) fn parse_hex_rgb(hex_str: &str) -> Option<(u8, u8, u8)> {
-    let hex = hex_str.trim().strip_prefix('#')?;
-    if hex.len() == 6 {
-        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-        let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-        let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-        return Some((r, g, b));
-    }
-    if hex.len() == 3 {
-        let r = u8::from_str_radix(&hex[0..1], 16).ok()? * 17;
-        let g = u8::from_str_radix(&hex[1..2], 16).ok()? * 17;
-        let b = u8::from_str_radix(&hex[2..3], 16).ok()? * 17;
-        return Some((r, g, b));
-    }
-    None
-}
-
-#[must_use]
-pub fn contrast_foreground(bg_hex: &str) -> &'static str {
-    let Some((r, g, b)) = parse_hex_rgb(bg_hex) else {
-        return "#181a1c";
-    };
-    let linear = |c: u8| -> f64 {
-        let s = f64::from(c) / 255.0;
-        if s <= 0.04045 {
-            s / 12.92
-        } else {
-            ((s + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let lum = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-    if lum > 0.179 {
-        "#181a1c"
-    } else {
-        "#ffffff"
-    }
-}
-
-#[must_use]
-pub fn parse_style_expr(expr: &str) -> Style {
-    let mut style = Style::new();
-    let lower = expr.trim().to_ascii_lowercase();
-    let mut expect_bg = false;
-
-    for tok in lower.split_whitespace() {
-        if tok == "on" {
-            expect_bg = true;
-            continue;
-        }
-        if expect_bg {
-            if let Some(col) = parse_color_token(tok) {
-                style = style.on_color(col);
-            }
-            expect_bg = false;
-            continue;
-        }
-        match tok {
-            "bold" => style = style.bold(),
-            "dim" => style = style.dimmed(),
-            "italic" => style = style.italic(),
-            "underline" => style = style.underline(),
-            "strikethrough" | "strike" => style = style.strikethrough(),
-            "default" | "none" => {}
-            _ => {
-                if let Some(col) = parse_color_token(tok) {
-                    style = style.color(col);
-                }
-            }
-        }
-    }
-    style
-}
 
 fn visible_chars(mut rest: &str) -> impl Iterator<Item = char> + '_ {
     std::iter::from_fn(move || {
@@ -255,28 +164,38 @@ fn is_wide_codepoint(cp: u32) -> bool {
     )
 }
 
-fn parse_color_token(tok: &str) -> Option<DynColors> {
-    if let Some((r, g, b)) = parse_hex_rgb(tok) {
-        return Some(DynColors::Rgb(r, g, b));
+/// Strips all terminal escape sequences except safe CSI SGR (`\x1b[<digits;>m`) styling codes.
+#[must_use]
+pub fn sanitize_sgr_only(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+
+    while !rest.is_empty() {
+        if let Some(after_esc) = rest.strip_prefix('\x1b') {
+            let next_rest = skip_escape_sequence(after_esc);
+            let consumed = rest.len() - next_rest.len();
+            let seq = &rest[..consumed];
+            if is_safe_sgr_sequence(seq) {
+                out.push_str(seq);
+            }
+            rest = next_rest;
+            continue;
+        }
+        let Some(ch) = rest.chars().next() else {
+            break;
+        };
+        if !ch.is_control() || ch == '\t' {
+            out.push(ch);
+        }
+        rest = &rest[ch.len_utf8()..];
     }
-    let ansi = match tok {
-        "black" => AnsiColors::Black,
-        "red" => AnsiColors::Red,
-        "green" => AnsiColors::Green,
-        "yellow" => AnsiColors::Yellow,
-        "blue" => AnsiColors::Blue,
-        "magenta" => AnsiColors::Magenta,
-        "cyan" => AnsiColors::Cyan,
-        "white" => AnsiColors::White,
-        "bright_black" => AnsiColors::BrightBlack,
-        "bright_red" => AnsiColors::BrightRed,
-        "bright_green" => AnsiColors::BrightGreen,
-        "bright_yellow" => AnsiColors::BrightYellow,
-        "bright_blue" => AnsiColors::BrightBlue,
-        "bright_magenta" => AnsiColors::BrightMagenta,
-        "bright_cyan" => AnsiColors::BrightCyan,
-        "bright_white" => AnsiColors::BrightWhite,
-        _ => return None,
+
+    out
+}
+
+fn is_safe_sgr_sequence(seq: &str) -> bool {
+    let Some(body) = seq.strip_prefix("\x1b[").and_then(|s| s.strip_suffix('m')) else {
+        return false;
     };
-    Some(DynColors::Ansi(ansi))
+    body.bytes().all(|b| b.is_ascii_digit() || b == b';')
 }

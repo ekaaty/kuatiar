@@ -41,6 +41,7 @@ pub struct ReportOptions {
     pub(crate) stdout: std::boxed::Box<dyn Write>,
     pub(crate) stderr: std::boxed::Box<dyn Write>,
     pub(crate) stdout_is_tty: bool,
+    pub(crate) no_color: Option<bool>,
     pub(crate) mode: OutputMode,
     pub(crate) fixed_width: Option<usize>,
 }
@@ -68,6 +69,7 @@ impl ReportOptions {
             stdout,
             stderr: std::boxed::Box::new(io::stderr()),
             stdout_is_tty: io::stdout().is_terminal(),
+            no_color: None,
             mode,
             fixed_width: None,
         }
@@ -122,6 +124,12 @@ impl ReportOptions {
     }
 
     #[must_use]
+    pub const fn with_no_color(mut self, no_color: bool) -> Self {
+        self.no_color = Some(no_color);
+        self
+    }
+
+    #[must_use]
     pub fn with_json(mut self, enabled: bool) -> Self {
         if enabled {
             self.mode = OutputMode::Json;
@@ -139,7 +147,9 @@ impl ReportOptions {
 
     #[must_use]
     pub(crate) fn resolve_flags(&self) -> (bool, bool) {
-        let no_color = env::var_os("NO_COLOR").is_some();
+        let no_color = self
+            .no_color
+            .unwrap_or_else(|| env::var_os("NO_COLOR").is_some());
         match self.mode {
             OutputMode::Json => (false, true),
             OutputMode::Plain => (false, false),

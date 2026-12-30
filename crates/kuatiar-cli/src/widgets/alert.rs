@@ -5,7 +5,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::AlertDTO;
-pub use kuatiar_protocols::outputs::v1::AlertKind;
+pub use kuatiar_protocols::outputs::v1::AlertType;
 
 use crate::engine::{Reporter, Widget};
 use crate::primitives::{
@@ -15,7 +15,7 @@ use crate::terminal::wrap_visible;
 
 #[derive(Debug, Clone)]
 pub struct Alert<'a> {
-    pub kind: AlertKind,
+    pub kind: AlertType,
     pub title: Option<&'a str>,
     pub text: &'a str,
     pub compact: bool,
@@ -25,7 +25,7 @@ pub struct Alert<'a> {
 
 impl<'a> Alert<'a> {
     #[must_use]
-    pub fn new(kind: AlertKind, text: &'a str, compact: bool) -> Self {
+    pub fn new(kind: AlertType, text: &'a str, compact: bool) -> Self {
         Self {
             kind,
             title: None,
@@ -43,16 +43,18 @@ impl<'a> Alert<'a> {
             dto.title.as_deref(),
             &dto.text,
             dto.compact,
+            dto.level,
             dto.stderr,
         )
     }
 
     #[must_use]
     pub fn from_parts(
-        kind: AlertKind,
+        kind: AlertType,
         title: Option<&'a str>,
         text: &'a str,
         compact: bool,
+        level: usize,
         stderr: bool,
     ) -> Self {
         Self {
@@ -61,7 +63,7 @@ impl<'a> Alert<'a> {
             text,
             compact,
             stderr,
-            level: 1,
+            level,
         }
     }
 
@@ -72,20 +74,22 @@ impl<'a> Alert<'a> {
     }
 
     #[must_use]
+    pub const fn with_level(mut self, level: usize) -> Self {
+        self.level = level;
+        self
+    }
+
+    #[must_use]
     pub fn to_dto(&self) -> AlertDTO {
         let mut dto = AlertDTO::new(
             self.kind,
             self.title.map(ToString::to_string),
             self.text,
             self.compact,
-        );
+        )
+        .with_level(self.level);
         dto.stderr = self.stderr;
         dto
-    }
-
-    pub const fn with_level(mut self, level: usize) -> Self {
-        self.level = level;
-        self
     }
 }
 
@@ -96,9 +100,9 @@ impl Widget for Alert<'_> {
             return;
         }
 
-        let sem_token = self.kind.token();
+        let sem_type = self.kind.semantic_type();
         let fallback_width = reporter.terminal_width(self.level);
-        let style = BoxStyle::callout(sem_token, 0.16, self.level);
+        let style = BoxStyle::callout(sem_type, 0.16, self.level);
         let theme = reporter.theme();
 
         let title_str = self
@@ -112,14 +116,16 @@ impl Widget for Alert<'_> {
         } else {
             format!("[{title_str}]")
         };
-        let header_span = Span::bold_token(header_label, sem_token);
+        let header_span = Span::bold_type(header_label, sem_type);
 
         let inner_w = style.inner_width(fallback_width);
         let mut rows = Vec::with_capacity(style.pad_top + style.pad_bottom + 4);
         rows.extend(std::iter::repeat_n(Row::default(), style.pad_top));
 
-        if self.compact {
-            let prefix = format!("{} ", header_span.text);
+        let prefix = format!("{} ", header_span.text);
+        let use_compact = self.compact && crate::terminal::visible_width(&prefix) < inner_w;
+
+        if use_compact {
             let combined = format!("{prefix}{}", self.text);
             for (idx, raw) in wrap_visible(&combined, inner_w).into_iter().enumerate() {
                 if idx == 0 {
@@ -155,6 +161,17 @@ impl Widget for Alert<'_> {
 
         rows.extend(std::iter::repeat_n(Row::default(), style.pad_bottom));
 
-        Box::new(BoxSource::Rows(rows), style).render_to(reporter, fallback_width);
+        let lines = Box::new(BoxSource::Rows(rows), style).render(
+            reporter.theme(),
+            reporter.is_rich(),
+            fallback_width,
+        );
+        for line in lines {
+            if self.stderr {
+                reporter.write_stderr(&line);
+            } else {
+                reporter.write_stdout(&line);
+            }
+        }
     }
 }

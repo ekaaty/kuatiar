@@ -4,10 +4,9 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::SemanticToken;
-
 use crate::engine::Reporter;
 use crate::primitives::{Box, BoxSource};
+use crate::terminal::{sanitize_sgr_only, strip_ansi};
 use crate::widgets::text::facade::Text;
 
 pub(super) fn render_body(reporter: &mut (impl Reporter + ?Sized), widget: &Text<'_>) {
@@ -22,12 +21,22 @@ pub(super) fn render_body(reporter: &mut (impl Reporter + ?Sized), widget: &Text
     }
 
     let indent = widget.level.max(0) as usize;
-    let tok = widget.token.unwrap_or(SemanticToken::Default).as_str();
     let body = if widget.uppercase {
         widget.text.to_uppercase()
     } else {
         widget.text.to_string()
     };
-    let formatted = reporter.format_message(&body, indent, tok);
+    let formatted = if body.contains('\x1b') {
+        if reporter.is_rich() {
+            format!("{}{}", "  ".repeat(indent), sanitize_sgr_only(&body))
+        } else {
+            let clean = strip_ansi(&body);
+            let tok = widget.resolved_color_key("default");
+            reporter.format_message(&clean, indent, tok)
+        }
+    } else {
+        let tok = widget.resolved_color_key("default");
+        reporter.format_message(&body, indent, tok)
+    };
     reporter.write_stdout(&formatted);
 }

@@ -33,7 +33,7 @@ jobs:
       - name: Verify Git tag matches workspace Cargo.toml version
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
-          PKG_VER="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import sys,json; print(json.load(sys.stdin)["packages"][0]["version"])')"
+          PKG_VER="$(cargo metadata --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "kuatiar") | .version')"
           test "${TAG_VER}" = "${PKG_VER}"
 
       - name: Package Source Release Archive

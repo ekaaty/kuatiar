@@ -8,15 +8,15 @@ mod common;
 
 use common::{json_engine, plain_engine};
 use kuatiar_cli::{
-    Alert, AlertKind, Badge, Code, Flow, List, OutputEnvelope, Progress, PropertyList, Quote,
-    RawData, ReportProtocol, Status, Table, Text, OUTPUT_SCHEMA,
+    Alert, AlertType, Badge, Code, Flow, List, OutputEnvelope, Progress, PropertyList, Quote,
+    RawData, ReportProtocol, Status, StatusType, Table, Text, OUTPUT_SCHEMA,
 };
 use kuatiar_protocols::outputs::v1::{
     AlertDTO, BadgeDTO, CodeDTO, ColAlign, ColumnSpec, FlowDTO, FlowNode, ListDTO, ListEntry,
     ProgressDTO, PropertyEntry, PropertyListDTO, QuoteDTO, RawDataDTO, StateDTO, StateScope,
-    StatusDTO, StatusKind, TableDTO, TextDTO, TextRole,
+    StatusDTO, TableDTO, TextDTO, TextRole,
 };
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -25,11 +25,11 @@ use std::collections::HashMap;
 fn emit_envelope_and_emit_output_serialize_outputs_v1() {
     let (mut ui, out, _) = json_engine(80);
 
-    let explicit = OutputEnvelope::new(StatusDTO::new(StatusKind::Error, "Disk full", 1))
+    let explicit = OutputEnvelope::new(StatusDTO::new(StatusType::Error, "Disk full", 1))
         .with_id("st_1")
         .with_correlation_id("req_9");
     ui.emit_envelope(&explicit);
-    ui.emit_output(BadgeDTO::label("READY", SemanticToken::Success));
+    ui.emit_output(BadgeDTO::label("READY", SemanticType::Success));
 
     let lines: Vec<Value> = out
         .as_string()
@@ -42,12 +42,12 @@ fn emit_envelope_and_emit_output_serialize_outputs_v1() {
     assert_eq!(lines[0]["id"], "st_1");
     assert_eq!(lines[0]["correlation_id"], "req_9");
     assert_eq!(lines[0]["event"], "status");
-    assert_eq!(lines[0]["kind"], "error");
+    assert_eq!(lines[0]["type"], "error");
     assert_eq!(lines[0]["stderr"], true);
 
     assert_eq!(lines[1]["schema"], OUTPUT_SCHEMA);
     assert_eq!(lines[1]["event"], "badge");
-    assert_eq!(lines[1]["token"], "success");
+    assert_eq!(lines[1]["type"], "success");
 }
 
 #[test]
@@ -60,29 +60,29 @@ fn all_12_widgets_emit_valid_outputs_v1_stream() {
 
     let (mut ui, out, _) = json_engine(80);
     ui.render(&Text::title("Build", 0));
-    ui.render(&Status::new(StatusKind::Error, "Boom", 1));
+    ui.render(&Status::new(StatusType::Error, "Boom", 1));
     ui.render(&List::unordered(
         &[ListEntry {
             text: "Task".into(),
             nested: false,
-            token: None,
+            semantic_type: None,
         }],
         1,
     ));
-    ui.render(&Badge::label("TAG", SemanticToken::Info));
-    ui.render(&Badge::new("✔", "OK", SemanticToken::Success));
+    ui.render(&Badge::label("TAG", SemanticType::Info));
+    ui.render(&Badge::new("✔", "OK", SemanticType::Success));
     ui.render(&Flow::new(
         Some("Flow"),
         &[FlowNode {
             id: "1".into(),
             label: "A".into(),
-            token: SemanticToken::Success,
+            semantic_type: SemanticType::Success,
         }],
     ));
     ui.render(&Text::body("Body", 1));
     ui.render(&Code::new("let x = 1;").with_language(Some("rust")));
     ui.render(&Quote::new("Quote", 1));
-    ui.render(&Alert::new(AlertKind::Caution, "Danger", true));
+    ui.render(&Alert::new(AlertType::Caution, "Danger", true));
     ui.render(&Progress::capacity(40.0, 100.0, Some("Disk")));
     ui.render(&Progress::new(40.0, 100.0, Some("Load")));
     ui.render(&Text::rule(1, None));
@@ -90,7 +90,7 @@ fn all_12_widgets_emit_valid_outputs_v1_stream() {
         &[PropertyEntry {
             key: "Env".into(),
             value: "prod".into(),
-            token: Some(SemanticToken::Success),
+            semantic_type: Some(SemanticType::Success),
         }],
         1,
     ));
@@ -127,6 +127,7 @@ fn all_12_widgets_emit_valid_outputs_v1_stream() {
         .collect();
     assert_eq!(lines[10]["event"], "progress");
     assert_eq!(lines[10]["role"], "capacity");
+    assert_eq!(lines[10]["label"], "Disk");
     assert_eq!(lines[13]["event"], "property_list");
     assert_eq!(lines[15]["event"], "raw_data");
 }
@@ -157,7 +158,7 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
     );
     ReportProtocol::render_envelope(
         &mut ui,
-        &OutputEnvelope::new(BadgeDTO::badge("✔", "OK", SemanticToken::Success)),
+        &OutputEnvelope::new(BadgeDTO::badge("✔", "OK", SemanticType::Success)),
     );
     ReportProtocol::render_envelope(
         &mut ui,
@@ -165,7 +166,7 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
             Some(75.0),
             100.0,
             Some("Sync".to_string()),
-            SemanticToken::Highlight,
+            SemanticType::Default,
         )),
     );
     ReportProtocol::render_envelope(
@@ -174,7 +175,7 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
             vec![PropertyEntry {
                 key: "Host".to_string(),
                 value: "node01".to_string(),
-                token: Some(SemanticToken::Info),
+                semantic_type: Some(SemanticType::Info),
             }],
             1,
         )),
@@ -185,7 +186,7 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
             vec![ListEntry {
                 text: "Verify".to_string(),
                 nested: false,
-                token: None,
+                semantic_type: None,
             }],
             1,
         )),
@@ -214,7 +215,7 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
             vec![FlowNode {
                 id: "1".to_string(),
                 label: "Build".to_string(),
-                token: SemanticToken::Success,
+                semantic_type: SemanticType::Success,
             }],
         )),
     );
@@ -225,16 +226,19 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
 
     ReportProtocol::render_envelope(
         &mut ui,
-        &OutputEnvelope::new(StatusDTO::new(StatusKind::Error, "Fatal status", 1)),
+        &OutputEnvelope::new(StatusDTO::new(StatusType::Error, "Fatal status", 1)),
     );
     ReportProtocol::render_envelope(
         &mut ui,
-        &OutputEnvelope::new(AlertDTO::new(
-            AlertKind::Caution,
-            Some("HALT".to_string()),
-            "Fatal alert",
-            true,
-        )),
+        &OutputEnvelope::new(
+            AlertDTO::new(
+                AlertType::Caution,
+                Some("HALT".to_string()),
+                "Fatal alert",
+                true,
+            )
+            .with_level(2),
+        ),
     );
 
     let stdout_before_state = out.as_string();
@@ -266,5 +270,6 @@ fn report_protocol_consumes_outputs_v1_and_routes_streams() {
 
     let stderr_str = err.as_string();
     assert!(stderr_str.contains("Fatal status"));
-    assert!(stderr_str.contains("[HALT] Fatal alert"));
+    assert_eq!(stderr_str.matches("[HALT] Fatal alert").count(), 1);
+    assert!(stderr_str.contains("    ▎  [HALT] Fatal alert"));
 }

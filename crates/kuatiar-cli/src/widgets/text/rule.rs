@@ -4,7 +4,7 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 use crate::engine::Reporter;
 use crate::primitives::{CellStyle, Row, RowStyle};
@@ -13,33 +13,38 @@ use crate::theme::symbols::{
     LINE_CHAR_SOLID_STRONG, LINE_CHAR_SOLID_THIN, LINE_CHAR_UNDER_STRONG, LINE_CHAR_UNDER_THIN,
 };
 
-pub(crate) const fn default_title_token(level: isize) -> SemanticToken {
+pub(crate) const fn default_title_color(level: isize) -> &'static str {
     match level {
-        0 => SemanticToken::Title0,
-        1 => SemanticToken::Title1,
-        2 => SemanticToken::Title2,
-        3 => SemanticToken::Title3,
-        4 => SemanticToken::Title4,
-        5 => SemanticToken::Title5,
-        _ => SemanticToken::Default,
+        0 => "title_0",
+        1 => "title_1",
+        2 => "title_2",
+        3 => "title_3",
+        4 => "title_4",
+        5 => "title_5",
+        _ => "default",
     }
 }
 
 pub(crate) fn render_rule(
     reporter: &mut (impl Reporter + ?Sized),
     level: isize,
-    token: Option<SemanticToken>,
-    line_type: Option<&str>,
+    semantic_type: Option<SemanticType>,
+    color: Option<&str>,
     style: Option<&str>,
+    weight: Option<&str>,
 ) {
     if level < 0 {
         return;
     }
     let ulevel = level as usize;
-    let resolved_tok = token.unwrap_or_else(|| default_title_token(level));
-    let glyph = resolve_line_glyph(ulevel, line_type, style);
+    let resolved_color = color
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| semantic_type.map(SemanticType::as_str))
+        .unwrap_or_else(|| default_title_color(level));
+    let glyph = resolve_line_glyph(ulevel, style, weight);
     let width = reporter.terminal_width(ulevel);
-    let cell_style = CellStyle::from_token(resolved_tok, false);
+    let cell_style = CellStyle::new(resolved_color, false);
     let row = Row::rule(
         glyph,
         width,
@@ -53,8 +58,8 @@ pub(crate) fn render_rule(
     reporter.write_stdout(&format!(" {rendered}"));
 }
 
-fn resolve_line_glyph(ulevel: usize, line_type: Option<&str>, style: Option<&str>) -> &'static str {
-    let resolved_type = line_type
+fn resolve_line_glyph(ulevel: usize, style: Option<&str>, weight: Option<&str>) -> &'static str {
+    let resolved_style = style
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| match ulevel {
@@ -64,7 +69,7 @@ fn resolve_line_glyph(ulevel: usize, line_type: Option<&str>, style: Option<&str
             _ => "dotted".to_string(),
         });
 
-    let resolved_style = style
+    let resolved_weight = weight
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| {
@@ -75,7 +80,7 @@ fn resolve_line_glyph(ulevel: usize, line_type: Option<&str>, style: Option<&str
             }
         });
 
-    match (resolved_type.as_str(), resolved_style.as_str()) {
+    match (resolved_style.as_str(), resolved_weight.as_str()) {
         ("under", "strong") => LINE_CHAR_UNDER_STRONG,
         ("under", "thin") => LINE_CHAR_UNDER_THIN,
         ("dashed", "strong") => LINE_CHAR_DASHED_STRONG,

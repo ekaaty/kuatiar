@@ -1,3 +1,6 @@
+# @file tests/Makefile
+# @brief GNU Make integration test suite validating `kuatiar.mk` presentation macros.
+#
 # SPDX-FileCopyrightText: 2026 Christian Tosta
 # SPDX-License-Identifier: Apache-2.0
 

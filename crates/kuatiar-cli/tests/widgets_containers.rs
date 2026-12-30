@@ -1,4 +1,4 @@
-//! @file tests/widgets_container.rs
+//! @file tests/widgets_containers.rs
 //! @brief Tests for Text, Code, Quote, and Table.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta

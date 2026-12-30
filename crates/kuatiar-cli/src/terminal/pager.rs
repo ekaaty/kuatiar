@@ -10,6 +10,8 @@ use std::process::{Child, Command, Stdio};
 
 use terminal_size::{terminal_size, Height};
 
+const MAX_PENDING_BYTES: usize = 262_144;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PagerMode {
     #[default]
@@ -116,7 +118,7 @@ impl Write for PagerWriter {
         self.newlines_seen += buf.iter().filter(|&&b| b == b'\n').count();
         self.pending.extend_from_slice(buf);
 
-        if self.newlines_seen >= self.row_threshold {
+        if self.newlines_seen >= self.row_threshold || self.pending.len() >= MAX_PENDING_BYTES {
             self.promote_to_pager();
         }
         Ok(buf.len())

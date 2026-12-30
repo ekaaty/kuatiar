@@ -9,11 +9,12 @@ use std::fs;
 use kuatiar_cli::theme::importers::plasma::PlasmaThemeImporter;
 use kuatiar_cli::theme::store;
 use kuatiar_cli::{
-    contrast_foreground, is_light_hex, rgb_to_hex, strip_ansi, visible_width, wrap_visible, Box,
-    BoxSource, BoxStyle, Cell, CellStyle, KuatiarConfig, Row, RowSource, RowStyle, Span, SpanRole,
-    SpanStyle, SymbolSet, TerminalBackground, TextAlign, Theme, ThemeError, MAX_THEME_BYTES,
+    contrast_foreground, is_ansi_color_name, is_light_hex, is_valid_color_spec, rgb_to_hex,
+    strip_ansi, visible_width, wrap_visible, Box, BoxSource, BoxStyle, Cell, CellStyle,
+    KuatiarConfig, Row, RowSource, RowStyle, Span, SpanRole, SpanStyle, SymbolSet,
+    TerminalBackground, TextAlign, Theme, ThemeError, MAX_THEME_BYTES,
 };
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 use tempfile::tempdir;
 
 #[test]
@@ -62,7 +63,7 @@ fn theme_defaults_symbols_config_and_security() {
         ThemeError::Oversized(_)
     ));
 
-    // Unified Kuatiar theme with custom [Symbols]
+    // Unified Kuatiar theme with custom [Symbols] and safe fallback for notice/hint
     let custom_path = dir.path().join("Markdown.theme");
     fs::write(
         &custom_path,
@@ -72,6 +73,8 @@ fn theme_defaults_symbols_config_and_security() {
     let loaded = Theme::from_file(&custom_path).expect("load unified .theme");
     assert_eq!(loaded.name, "MarkdownTheme");
     assert_eq!(loaded.get("success", ""), "#0ac81e");
+    assert_eq!(loaded.get("notice", ""), "#1abc9c");
+    assert_eq!(loaded.get("hint", ""), "#5c7cfa");
     assert_eq!(loaded.symbols.title_indicator(0), "#");
     assert_eq!(loaded.symbols.title_indicator(1), "##");
 
@@ -86,24 +89,40 @@ fn theme_defaults_symbols_config_and_security() {
 }
 
 #[test]
-fn semantic_token_mapping_on_theme_cell_and_span() {
+fn semantic_type_and_ansi_color_separation() {
     let theme = Theme::builtin_default();
-    assert_eq!(theme.color_for_token(SemanticToken::Success), "#27ae60");
+    assert_eq!(theme.color_for_type(SemanticType::Notice), "#1abc9c");
+    assert_eq!(theme.color_for_type(SemanticType::Info), "#1d99f3");
+    assert_eq!(theme.color_for_type(SemanticType::Hint), "#5c7cfa");
+    assert_eq!(theme.styles.get("notice").map(String::as_str), Some("none"));
+    assert_eq!(theme.styles.get("hint").map(String::as_str), Some("none"));
+    assert_eq!(theme.color_for_type(SemanticType::Success), "#27ae60");
     assert_eq!(
-        theme.style_for_token(SemanticToken::Error),
+        theme.style_for_type(SemanticType::Error),
         theme.resolve_style("error")
     );
 
-    let cell_style = CellStyle::from_token(SemanticToken::Warning, false);
+    // Theme palette must not shadow terminal ANSI colors
+    assert!(!theme.colors.contains_key("red"));
+    assert!(!theme.colors.contains_key("blue"));
+    assert!(is_ansi_color_name("red"));
+    assert!(is_ansi_color_name("bright_blue"));
+    assert!(is_valid_color_spec("title_0"));
+    assert!(is_valid_color_spec("highlight"));
+    assert!(is_valid_color_spec("red"));
+    assert!(is_valid_color_spec("#ff8800"));
+    assert!(!is_valid_color_spec("not_a_color"));
+
+    let cell_style = CellStyle::from_type(SemanticType::Warning, false);
     assert_eq!(cell_style.fg.as_deref(), Some("warning"));
 
-    let pill_cell = CellStyle::from_token(SemanticToken::Success, true);
+    let pill_cell = CellStyle::from_type(SemanticType::Success, true);
     assert_eq!(pill_cell.bg.as_deref(), Some("success"));
     assert!(pill_cell.bold);
 
-    let span_style = SpanStyle::from_token(SemanticToken::Info);
+    let span_style = SpanStyle::from_type(SemanticType::Info);
     assert_eq!(span_style.role, SpanRole::Token("info".to_string()));
-    let span = Span::from_token("Ready", SemanticToken::Success);
+    let span = Span::from_type("Ready", SemanticType::Success);
     assert_eq!(span.render(&theme, false), "Ready");
 }
 

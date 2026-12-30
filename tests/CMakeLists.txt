@@ -1,3 +1,6 @@
+# @file tests/CMakeLists.txt
+# @brief CMake integration test harness validating `Kuatiar.cmake` presentation functions.
+#
 # SPDX-FileCopyrightText: 2026 Christian Tosta
 # SPDX-License-Identifier: Apache-2.0
 

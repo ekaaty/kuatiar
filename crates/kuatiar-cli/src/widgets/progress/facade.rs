@@ -5,7 +5,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::{ProgressDTO, ProgressRole};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 use crate::engine::{Reporter, Widget};
 use crate::theme::Theme;
@@ -24,14 +24,15 @@ pub struct Progress<'a> {
     pub value: Option<f64>,
     pub max: f64,
     pub label: Option<&'a str>,
-    pub token: SemanticToken,
+    pub semantic_type: SemanticType,
+    pub color: Option<&'a str>,
     pub percent_placement: PercentPlacement,
     pub embedded: bool,
     pub live: bool,
     pub width: usize,
     pub soft_threshold: Option<f64>,
     pub hard_threshold: Option<f64>,
-    pub thresholds: &'a [(f64, SemanticToken)],
+    pub thresholds: &'a [(f64, SemanticType)],
 }
 
 impl<'a> Progress<'a> {
@@ -42,7 +43,8 @@ impl<'a> Progress<'a> {
             value: Some(value),
             max,
             label,
-            token: SemanticToken::Highlight,
+            semantic_type: SemanticType::Default,
+            color: None,
             percent_placement: PercentPlacement::After,
             embedded: false,
             live: false,
@@ -65,8 +67,8 @@ impl<'a> Progress<'a> {
     pub fn capacity(value: f64, max: f64, label: Option<&'a str>) -> Self {
         Self {
             role: ProgressRole::Capacity,
-            token: SemanticToken::Info,
-            soft_threshold: Some(70.0),
+            semantic_type: SemanticType::Success,
+            soft_threshold: Some(66.0),
             hard_threshold: Some(90.0),
             ..Self::new(value, max, label)
         }
@@ -79,7 +81,8 @@ impl<'a> Progress<'a> {
             dto.value,
             dto.max,
             dto.label.as_deref(),
-            dto.token,
+            dto.semantic_type,
+            dto.color.as_deref(),
         )
     }
 
@@ -89,14 +92,16 @@ impl<'a> Progress<'a> {
         value: Option<f64>,
         max: f64,
         label: Option<&'a str>,
-        token: SemanticToken,
+        semantic_type: SemanticType,
+        color: Option<&'a str>,
     ) -> Self {
         Self {
             role,
             value,
             max,
             label,
-            token,
+            semantic_type,
+            color,
             percent_placement: PercentPlacement::After,
             embedded: false,
             live: false,
@@ -108,8 +113,14 @@ impl<'a> Progress<'a> {
     }
 
     #[must_use]
-    pub const fn with_token(mut self, token: SemanticToken) -> Self {
-        self.token = token;
+    pub const fn with_type(mut self, semantic_type: SemanticType) -> Self {
+        self.semantic_type = semantic_type;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_color(mut self, color: &'a str) -> Self {
+        self.color = Some(color);
         self
     }
 
@@ -145,7 +156,7 @@ impl<'a> Progress<'a> {
     }
 
     #[must_use]
-    pub const fn with_bands(mut self, thresholds: &'a [(f64, SemanticToken)]) -> Self {
+    pub const fn with_bands(mut self, thresholds: &'a [(f64, SemanticType)]) -> Self {
         self.thresholds = thresholds;
         self
     }
@@ -153,20 +164,14 @@ impl<'a> Progress<'a> {
     #[must_use]
     pub fn format_inline(&self, theme: &Theme, use_rich: bool) -> String {
         let (_, ratio, pct) = self.normalized_metrics();
-        let active_tok = self.resolve_token(f64::from(pct));
+        let active_color = self.resolve_color_key(f64::from(pct));
         let bar_str = crate::widgets::progress::gauge::render_gauge(
-            theme, use_rich, self.width, ratio, active_tok,
+            theme,
+            use_rich,
+            self.width,
+            ratio,
+            &active_color,
         );
-
-        if self.role == ProgressRole::Capacity {
-            return bar_str;
-        }
-
-        let pct_str = if self.value.is_some() {
-            format!("{pct:>3}%")
-        } else {
-            " ---".to_string()
-        };
 
         let label_prefix = self
             .label
@@ -174,6 +179,16 @@ impl<'a> Progress<'a> {
             .filter(|s| !s.is_empty())
             .map(|s| format!("{s} "))
             .unwrap_or_default();
+
+        if self.role == ProgressRole::Capacity {
+            return format!("{label_prefix}{bar_str}");
+        }
+
+        let pct_str = if self.value.is_some() {
+            format!("{pct:>3}%")
+        } else {
+            " ---".to_string()
+        };
 
         match self.percent_placement {
             PercentPlacement::Before => format!("{label_prefix}{pct_str} {bar_str}"),
@@ -185,16 +200,20 @@ impl<'a> Progress<'a> {
     #[must_use]
     pub fn to_dto(&self) -> ProgressDTO {
         let (safe_max, _, pct) = self.normalized_metrics();
-        let active_tok = self
+        let active_type = self
             .value
-            .map_or(self.token, |_| self.resolve_token(f64::from(pct)));
-        ProgressDTO::with_role(
+            .map_or(self.semantic_type, |_| self.resolve_type(f64::from(pct)));
+        let mut dto = ProgressDTO::with_role(
             self.role,
             self.value,
             safe_max,
             self.label.map(ToString::to_string),
-            active_tok,
-        )
+            active_type,
+        );
+        if let Some(c) = self.color.map(str::trim).filter(|s| !s.is_empty()) {
+            dto = dto.with_color(c);
+        }
+        dto
     }
 
     fn normalized_metrics(&self) -> (f64, f64, u32) {
@@ -211,27 +230,39 @@ impl<'a> Progress<'a> {
         (safe_max, ratio, pct)
     }
 
-    fn resolve_token(&self, pct: f64) -> SemanticToken {
+    fn resolve_type(&self, pct: f64) -> SemanticType {
         if !self.thresholds.is_empty() {
-            let mut chosen = self.token;
-            for &(limit, tok) in self.thresholds {
+            let mut chosen = self.semantic_type;
+            for &(limit, sem) in self.thresholds {
                 if pct >= limit {
-                    chosen = tok;
+                    chosen = sem;
                 }
             }
             return chosen;
         }
         if let Some(hard) = self.hard_threshold {
             if pct >= hard {
-                return SemanticToken::Error;
+                return SemanticType::Error;
             }
         }
         if let Some(soft) = self.soft_threshold {
             if pct >= soft {
-                return SemanticToken::Warning;
+                return SemanticType::Warning;
             }
         }
-        self.token
+        self.semantic_type
+    }
+
+    fn resolve_color_key(&self, pct: f64) -> String {
+        if let Some(c) = self.color.map(str::trim).filter(|s| !s.is_empty()) {
+            return c.to_string();
+        }
+        let resolved = self.resolve_type(pct);
+        if resolved == SemanticType::Default {
+            "highlight".to_string()
+        } else {
+            resolved.as_str().to_string()
+        }
     }
 }
 

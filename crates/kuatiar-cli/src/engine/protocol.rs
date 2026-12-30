@@ -11,7 +11,6 @@ use kuatiar_protocols::outputs::v1::{
 use kuatiar_protocols::OUTPUT_SCHEMA;
 
 use crate::engine::{Reporter, Widget};
-use crate::theme::Theme;
 use crate::widgets::{
     Alert, Badge, Code, Flow, List, Progress, PropertyList, Quote, RawData, Status, Table, Text,
 };
@@ -19,10 +18,6 @@ use crate::widgets::{
 pub struct ReportProtocol;
 
 impl ReportProtocol {
-    /// Parses and renders a single JSONL line from a `kuatiar.outputs.v1` stream.
-    ///
-    /// Returns `Ok(true)` if a valid envelope was processed, `Ok(false)` if the line
-    /// was empty or `StateDTO`, or an error description if the schema/JSON was invalid.
     pub fn ingest_line<R: Reporter + ?Sized>(reporter: &mut R, line: &str) -> Result<bool, String> {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -43,7 +38,6 @@ impl ReportProtocol {
         Ok(true)
     }
 
-    /// Renders a `kuatiar.outputs.v1` `OutputEnvelope` onto `reporter`.
     pub fn render_envelope<R: Reporter + ?Sized>(reporter: &mut R, envelope: &OutputEnvelope) {
         if reporter.is_json() {
             reporter.emit_envelope(envelope);
@@ -52,17 +46,29 @@ impl ReportProtocol {
         Self::render_dto(reporter, &envelope.payload);
     }
 
-    /// Dispatches a single `OutputDTO` variant to its aligned widget without cloning fields.
     pub fn render_dto<R: Reporter + ?Sized>(reporter: &mut R, dto: &OutputDTO) {
         match dto {
             OutputDTO::Text {
                 text,
                 role,
                 level,
-                token,
+                semantic_type,
+                color,
+                style,
+                weight,
                 uppercase,
             } => {
-                Text::from_parts(text, *role, *level, *token, *uppercase).render(reporter);
+                reporter.render(
+                    &Text::from_parts(
+                        text,
+                        *role,
+                        *level,
+                        *semantic_type,
+                        color.as_deref(),
+                        *uppercase,
+                    )
+                    .with_rule_styles(style.as_deref(), weight.as_deref()),
+                );
             }
             OutputDTO::Quote {
                 text,
@@ -79,8 +85,14 @@ impl ReportProtocol {
             } => {
                 Code::from_parts(code, language.as_deref(), *line_numbers, *level).render(reporter);
             }
-            OutputDTO::Badge { text, icon, token } => {
-                Badge::from_parts(text, icon.as_deref(), *token).render(reporter);
+            OutputDTO::Badge {
+                text,
+                icon,
+                semantic_type,
+                color,
+            } => {
+                Badge::from_parts(text, icon.as_deref(), *semantic_type, color.as_deref())
+                    .render(reporter);
             }
             OutputDTO::Status {
                 kind,
@@ -95,26 +107,30 @@ impl ReportProtocol {
                 title,
                 text,
                 compact,
+                level,
                 stderr,
             } => {
-                let widget = Alert::from_parts(*kind, title.as_deref(), text, *compact, *stderr);
-                if *stderr {
-                    let mut forwarder = StderrForwarder(reporter);
-                    widget.render(&mut forwarder);
-                } else {
-                    widget.render(reporter);
-                }
+                Alert::from_parts(*kind, title.as_deref(), text, *compact, *level, *stderr)
+                    .render(reporter);
             }
             OutputDTO::Progress {
                 role,
                 value,
                 max,
                 label,
-                token,
+                semantic_type,
+                color,
                 ..
             } => {
-                Progress::from_parts(*role, *value, *max, label.as_deref(), *token)
-                    .render(reporter);
+                Progress::from_parts(
+                    *role,
+                    *value,
+                    *max,
+                    label.as_deref(),
+                    *semantic_type,
+                    color.as_deref(),
+                )
+                .render(reporter);
             }
             OutputDTO::PropertyList { entries, level } => {
                 PropertyList::new(entries, *level).render(reporter);
@@ -190,45 +206,5 @@ impl ReportProtocol {
 
     pub fn emit_raw_data<R: Reporter + ?Sized>(reporter: &mut R, dto: RawDataDTO) {
         reporter.emit_output(dto);
-    }
-}
-
-struct StderrForwarder<'a, R: ?Sized>(&'a mut R);
-
-impl<R: Reporter + ?Sized> Reporter for StderrForwarder<'_, R> {
-    fn theme(&self) -> &Theme {
-        self.0.theme()
-    }
-
-    fn is_rich(&self) -> bool {
-        self.0.is_rich()
-    }
-
-    fn is_json(&self) -> bool {
-        self.0.is_json()
-    }
-
-    fn terminal_width(&self, level: usize) -> usize {
-        self.0.terminal_width(level)
-    }
-
-    fn write_stdout(&mut self, text: &str) {
-        self.0.write_stderr(text);
-    }
-
-    fn write_stdout_raw(&mut self, text: &str) {
-        self.0.write_stderr_raw(text);
-    }
-
-    fn write_stderr(&mut self, text: &str) {
-        self.0.write_stderr(text);
-    }
-
-    fn write_stderr_raw(&mut self, text: &str) {
-        self.0.write_stderr_raw(text);
-    }
-
-    fn flush(&mut self) {
-        self.0.flush();
     }
 }

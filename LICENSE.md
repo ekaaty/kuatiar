@@ -10,10 +10,6 @@ copyright and licensing metadata. Full license texts are stored in the
   Licensed under the **Apache License 2.0** (`Apache-2.0`).
   Full text: `LICENSES/Apache-2.0.txt`
 
-- **Color Theme Templates (`themes/*.colors`, `themes/*.colorscheme`):**
-  Licensed under the **MIT License** (`MIT`).
-  Full text: `LICENSES/MIT.txt`
-
 - **Documentation, Security Policy & Agent Guides:**
   Licensed under the **Creative Commons Attribution 4.0 International** (`CC-BY-4.0`).
   Full text: `LICENSES/CC-BY-4.0.txt`

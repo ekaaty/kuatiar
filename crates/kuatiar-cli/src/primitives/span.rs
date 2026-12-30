@@ -4,7 +4,7 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 use crate::primitives::cell::{Cell, CellStyle};
 use crate::primitives::row::{Row, RowSource, RowStyle};
@@ -71,8 +71,8 @@ impl SpanStyle {
     }
 
     #[must_use]
-    pub fn from_token(token: SemanticToken) -> Self {
-        Self::new(SpanRole::Token(token.as_str().to_string()))
+    pub fn from_type(semantic_type: SemanticType) -> Self {
+        Self::new(SpanRole::Token(semantic_type.as_str().to_string()))
     }
 }
 
@@ -92,16 +92,16 @@ impl Span {
     }
 
     #[must_use]
-    pub fn from_token(text: impl Into<String>, token: SemanticToken) -> Self {
+    pub fn from_type(text: impl Into<String>, semantic_type: SemanticType) -> Self {
         Self {
             text: text.into(),
-            style: SpanStyle::from_token(token),
+            style: SpanStyle::from_type(semantic_type),
         }
     }
 
     #[must_use]
-    pub fn bold_token(text: impl Into<String>, token: SemanticToken) -> Self {
-        let mut span = Self::from_token(text, token);
+    pub fn bold_type(text: impl Into<String>, semantic_type: SemanticType) -> Self {
+        let mut span = Self::from_type(text, semantic_type);
         span.style.cell.bold = true;
         span
     }

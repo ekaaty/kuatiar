@@ -94,11 +94,11 @@ impl PlasmaThemeImporter {
             .cloned()
             .unwrap_or_else(|| sanitize_ini_value(source_name).unwrap_or_else(|| "plasma".into()));
 
-        let groups: [(&[&str], &str, &[&str]); 11] = [
+        let groups: [(&[&str], &str, &[&str]); 12] = [
             (
                 &["Colors:View.ForegroundNormal"],
                 "default",
-                &["default", "file", "white"],
+                &["default", "file"],
             ),
             (
                 &["Colors:View.BackgroundNormal"],
@@ -122,40 +122,26 @@ impl PlasmaThemeImporter {
             (
                 &["Colors:View.ForegroundLink"],
                 "info",
-                &["link", "folder", "title_2", "info", "blue"],
+                &["link", "folder", "title_2", "info"],
             ),
+            (&["Colors:View.DecorationHover"], "notice", &["notice"]),
             (
                 &["Colors:View.DecorationFocus"],
                 "title_0",
-                &[
-                    "highlight",
-                    "title_0",
-                    "title_1",
-                    "title_3",
-                    "title_4",
-                    "cyan",
-                ],
+                &["highlight", "title_0", "title_1", "title_3", "title_4"],
             ),
-            (
-                &["Colors:View.ForegroundPositive"],
-                "success",
-                &["success", "green"],
-            ),
+            (&["Colors:View.ForegroundPositive"], "success", &["success"]),
             (
                 &["Colors:View.ForegroundNeutral"],
                 "warning",
-                &["object", "warning", "yellow"],
+                &["object", "warning"],
             ),
             (
                 &["Colors:View.ForegroundNegative"],
                 "error",
-                &["error", "critical", "red"],
+                &["error", "critical"],
             ),
-            (
-                &["Colors:View.ForegroundVisited"],
-                "debug",
-                &["debug", "magenta"],
-            ),
+            (&["Colors:View.ForegroundVisited"], "debug", &["debug"]),
         ];
 
         for (keys, fallback_tok, targets) in groups {

@@ -5,11 +5,10 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::{TextDTO, TextRole};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 use crate::engine::{Reporter, Widget};
 use crate::primitives::BoxStyle;
-use crate::theme::Theme;
 use crate::widgets::text::body::render_body;
 use crate::widgets::text::caption::render_caption;
 use crate::widgets::text::heading::render_heading;
@@ -20,12 +19,13 @@ pub struct Text<'a> {
     pub text: &'a str,
     pub role: TextRole,
     pub level: isize,
-    pub token: Option<SemanticToken>,
+    pub semantic_type: Option<SemanticType>,
+    pub color: Option<&'a str>,
     pub uppercase: bool,
     pub rule_before: Option<&'a str>,
     pub rule_after: Option<&'a str>,
-    pub line_type: Option<&'a str>,
-    pub line_style: Option<&'a str>,
+    pub style: Option<&'a str>,
+    pub weight: Option<&'a str>,
     pub boxed: Option<BoxStyle>,
 }
 
@@ -36,12 +36,13 @@ impl<'a> Text<'a> {
             text,
             role,
             level: 0,
-            token: None,
+            semantic_type: None,
+            color: None,
             uppercase: false,
             rule_before: None,
             rule_after: None,
-            line_type: None,
-            line_style: None,
+            style: None,
+            weight: None,
             boxed: None,
         }
     }
@@ -60,9 +61,9 @@ impl<'a> Text<'a> {
     }
 
     #[must_use]
-    pub fn rule(level: isize, token: Option<SemanticToken>) -> Self {
+    pub fn rule(level: isize, semantic_type: Option<SemanticType>) -> Self {
         Self {
-            token,
+            semantic_type,
             ..Self::new("", TextRole::Rule).with_level(level)
         }
     }
@@ -88,7 +89,15 @@ impl<'a> Text<'a> {
 
     #[must_use]
     pub fn from_dto(dto: &'a TextDTO) -> Self {
-        Self::from_parts(&dto.text, dto.role, dto.level, dto.token, dto.uppercase)
+        Self::from_parts(
+            &dto.text,
+            dto.role,
+            dto.level,
+            dto.semantic_type,
+            dto.color.as_deref(),
+            dto.uppercase,
+        )
+        .with_rule_styles(dto.style.as_deref(), dto.weight.as_deref())
     }
 
     #[must_use]
@@ -96,11 +105,13 @@ impl<'a> Text<'a> {
         text: &'a str,
         role: TextRole,
         level: isize,
-        token: Option<SemanticToken>,
+        semantic_type: Option<SemanticType>,
+        color: Option<&'a str>,
         uppercase: bool,
     ) -> Self {
         Self {
-            token,
+            semantic_type,
+            color,
             uppercase,
             ..Self::new(text, role).with_level(level)
         }
@@ -113,8 +124,14 @@ impl<'a> Text<'a> {
     }
 
     #[must_use]
-    pub const fn with_token(mut self, token: SemanticToken) -> Self {
-        self.token = Some(token);
+    pub const fn with_type(mut self, semantic_type: SemanticType) -> Self {
+        self.semantic_type = Some(semantic_type);
+        self
+    }
+
+    #[must_use]
+    pub const fn with_color(mut self, color: &'a str) -> Self {
+        self.color = Some(color);
         self
     }
 
@@ -127,27 +144,39 @@ impl<'a> Text<'a> {
     #[must_use]
     pub const fn with_rule_styles(
         mut self,
-        line_type: Option<&'a str>,
-        line_style: Option<&'a str>,
+        style: Option<&'a str>,
+        weight: Option<&'a str>,
     ) -> Self {
-        self.line_type = line_type;
-        self.line_style = line_style;
+        self.style = style;
+        self.weight = weight;
         self
+    }
+
+    #[must_use]
+    pub fn resolved_color_key<'b>(&'b self, fallback: &'b str) -> &'b str {
+        if let Some(c) = self.color.map(str::trim).filter(|s| !s.is_empty()) {
+            return c;
+        }
+        if let Some(sem) = self.semantic_type {
+            return sem.as_str();
+        }
+        fallback
     }
 
     #[must_use]
     pub fn to_dto(&self) -> TextDTO {
         let mut dto = TextDTO::new(self.text, self.role)
             .with_level(self.level)
-            .with_uppercase(self.uppercase);
-        let tok = self.token.or_else(|| {
-            self.boxed
-                .as_ref()
-                .and_then(|b| b.bg_token.as_deref())
-                .map(|raw| Theme::parse_semantic_token(raw, SemanticToken::Default))
-        });
-        if let Some(t) = tok {
-            dto = dto.with_token(t);
+            .with_uppercase(self.uppercase)
+            .with_rule_styles(self.style, self.weight);
+        if let Some(sem) = self.semantic_type {
+            dto = dto.with_semantic_type(sem);
+        }
+        let col = self
+            .color
+            .or_else(|| self.boxed.as_ref().and_then(|b| b.bg_token.as_deref()));
+        if let Some(c) = col.map(str::trim).filter(|s| !s.is_empty()) {
+            dto = dto.with_color(c);
         }
         dto
     }
@@ -164,9 +193,10 @@ impl Widget for Text<'_> {
             TextRole::Rule => render_rule(
                 reporter,
                 self.level,
-                self.token,
-                self.line_type,
-                self.line_style,
+                self.semantic_type,
+                self.color,
+                self.style,
+                self.weight,
             ),
             TextRole::Title | TextRole::Subtitle => render_heading(reporter, self),
             TextRole::Body => render_body(reporter, self),

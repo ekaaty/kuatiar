@@ -1,5 +1,5 @@
 //! @file examples/showcase/main.rs
-//! @brief Modular server telemetry, pipeline, and widget showcase dashboard.
+//! @brief Visual showcase demonstrating all 12 Kuatiar widgets across Rich, Plain, and JSON modes.
 //!
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
@@ -10,18 +10,21 @@ mod system;
 
 use std::env;
 
-use kuatiar_cli::{ReportEngine, ReportOptions, Theme};
+use kuatiar_cli::{OutputMode, ReportEngine, ReportOptions};
 
-fn run_dashboard(use_rich: bool) {
-    let theme = Theme::default_theme();
-    let mut ui = ReportEngine::new(ReportOptions::new().with_theme(theme).with_rich(use_rich));
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let mode = if args.iter().any(|arg| arg == "--json") {
+        OutputMode::Json
+    } else if args.iter().any(|arg| arg == "--plain") {
+        OutputMode::Plain
+    } else {
+        OutputMode::Rich
+    };
+
+    let mut ui = ReportEngine::new(ReportOptions::new().with_mode(mode));
 
     system::render(&mut ui);
     services::render(&mut ui);
     pipeline::render(&mut ui);
-}
-
-fn main() {
-    let plain = env::args().any(|arg| arg == "--plain");
-    run_dashboard(!plain);
 }

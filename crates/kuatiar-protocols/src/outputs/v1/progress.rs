@@ -6,8 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::common::{default_highlight, default_max};
-use crate::tokens::SemanticToken;
+use crate::common::default_max;
+use crate::semantics::SemanticType;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -36,19 +36,39 @@ pub struct ProgressDTO {
     pub percent: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    #[serde(default = "default_highlight")]
-    pub token: SemanticToken,
+    #[serde(rename = "type", default)]
+    pub semantic_type: SemanticType,
+    /// Optional theme palette key (e.g., `"title_0"`, `"highlight"`, custom theme keys),
+    /// terminal ANSI color name, or `#rrggbb` hex override.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 impl ProgressDTO {
     #[must_use]
-    pub fn new(value: Option<f64>, max: f64, label: Option<String>, token: SemanticToken) -> Self {
-        Self::with_role(ProgressRole::Progress, value, max, label, token)
+    pub fn new(
+        value: Option<f64>,
+        max: f64,
+        label: Option<String>,
+        semantic_type: SemanticType,
+    ) -> Self {
+        Self::with_role(ProgressRole::Progress, value, max, label, semantic_type)
     }
 
     #[must_use]
-    pub fn capacity(value: f64, max: f64, label: Option<String>, token: SemanticToken) -> Self {
-        Self::with_role(ProgressRole::Capacity, Some(value), max, label, token)
+    pub fn capacity(
+        value: f64,
+        max: f64,
+        label: Option<String>,
+        semantic_type: SemanticType,
+    ) -> Self {
+        Self::with_role(
+            ProgressRole::Capacity,
+            Some(value),
+            max,
+            label,
+            semantic_type,
+        )
     }
 
     #[must_use]
@@ -57,7 +77,7 @@ impl ProgressDTO {
         value: Option<f64>,
         max: f64,
         label: Option<String>,
-        token: SemanticToken,
+        semantic_type: SemanticType,
     ) -> Self {
         let safe_max = if max.is_finite() && max > 0.0 {
             max
@@ -79,7 +99,14 @@ impl ProgressDTO {
             max: safe_max,
             percent,
             label,
-            token,
+            semantic_type,
+            color: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_color(mut self, color: impl Into<String>) -> Self {
+        self.color = Some(color.into());
+        self
     }
 }

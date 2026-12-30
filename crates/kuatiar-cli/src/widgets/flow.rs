@@ -4,7 +4,8 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
-use kuatiar_protocols::outputs::v1::{FlowDTO, FlowNode, StatusKind};
+use kuatiar_protocols::outputs::v1::{FlowDTO, FlowNode, StatusType};
+use kuatiar_protocols::SemanticType;
 
 use crate::engine::{Reporter, Widget};
 use crate::widgets::badge::Badge;
@@ -74,7 +75,13 @@ impl Widget for Flow<'_> {
         let pills: Vec<String> = self
             .nodes
             .iter()
-            .map(|node| Badge::label(&node.label, node.token).format_inline(theme, is_rich))
+            .map(|node| {
+                let mut badge = Badge::label(&node.label, node.semantic_type);
+                if node.semantic_type == SemanticType::Default {
+                    badge = badge.with_color("title_0");
+                }
+                badge.format_inline(theme, is_rich)
+            })
             .collect();
 
         let arrow = format!(
@@ -83,7 +90,7 @@ impl Widget for Flow<'_> {
         );
 
         if let Some(lbl) = self.label.map(str::trim).filter(|s| !s.is_empty()) {
-            Status::new(StatusKind::Info, lbl, self.level).render(reporter);
+            Status::new(StatusType::Info, lbl, self.level).render(reporter);
         }
 
         let indent = "  ".repeat(self.level + 1);

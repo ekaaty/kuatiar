@@ -8,13 +8,43 @@ use std::process;
 
 use kuatiar_cli::theme::store;
 use kuatiar_cli::{
-    Alert, AlertKind, Badge, Code, Flow, KuatiarConfig, List, PercentPlacement, Progress, Quote,
-    RawData, ReportEngine, Status, Table, TableStyleConfig, Text, Theme,
+    is_valid_color_spec, Alert, AlertType, Badge, Code, Flow, KuatiarConfig, List,
+    PercentPlacement, Progress, Quote, RawData, ReportEngine, Status, StatusType, Table,
+    TableStyleConfig, Text,
 };
-use kuatiar_protocols::outputs::v1::{ColumnSpec, FlowNode, ListEntry, StatusKind};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::outputs::v1::{ColumnSpec, FlowNode, ListEntry};
+use kuatiar_protocols::SemanticType;
 
 use crate::cli::{Commands, ThemeAction};
+
+fn fail_cli(engine: &mut ReportEngine, msg: &str) -> ! {
+    engine.render(&Status::new(StatusType::Error, msg, 1));
+    process::exit(2);
+}
+
+fn parse_state_type_or_exit(engine: &mut ReportEngine, raw: &str) -> SemanticType {
+    SemanticType::from_state_name(raw).unwrap_or_else(|| {
+        fail_cli(
+            engine,
+            &format!(
+                "Invalid semantic type '{raw}' (expected: notice, info, hint, success, warning, error, critical, debug)"
+            ),
+        )
+    })
+}
+
+fn parse_color_or_exit(engine: &mut ReportEngine, raw: &str) -> String {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if !is_valid_color_spec(&trimmed) && !engine.theme.colors.contains_key(&trimmed) {
+        fail_cli(
+            engine,
+            &format!(
+                "Invalid color '{raw}' (expected semantic type, theme palette key, ANSI color, or #rrggbb)"
+            ),
+        );
+    }
+    trimmed
+}
 
 pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
     match cmd {
@@ -31,16 +61,26 @@ pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
             } else {
                 Text::title(&joined, level)
             };
-            if let Some(tok) = color.as_deref().and_then(SemanticToken::from_name) {
-                widget = widget.with_token(tok);
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
             }
             engine.render(&widget);
         }
-        Commands::Caption { level, token, text } => {
+        Commands::Caption {
+            level,
+            kind,
+            color,
+            text,
+        } => {
             let joined = text.join(" ");
             let mut widget = Text::caption(&joined, level);
-            if let Some(tok) = token.as_deref().and_then(SemanticToken::from_name) {
-                widget = widget.with_token(tok);
+            if let Some(k) = kind.as_deref() {
+                widget = widget.with_type(parse_state_type_or_exit(engine, k));
+            }
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
             }
             engine.render(&widget);
         }
@@ -49,47 +89,62 @@ pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
             level,
             message,
         } => {
-            engine.render(&Status::new(
-                Status::parse_kind(&kind),
-                &message.join(" "),
-                level,
-            ));
+            let parsed = StatusType::parse_strict(&kind).unwrap_or_else(|| {
+                fail_cli(
+                    engine,
+                    &format!(
+                        "Invalid status type '{kind}' (expected: notice, info, hint, success, warning, error, critical, debug)"
+                    ),
+                )
+            });
+            engine.render(&Status::new(parsed, &message.join(" "), level));
         }
         Commands::Item {
             level,
-            nested,
-            symbol,
+            embedded,
+            icon,
             message,
         } => {
             let entry = ListEntry {
                 text: message.join(" "),
-                nested,
-                token: None,
+                nested: embedded,
+                semantic_type: None,
             };
-            engine.render(&List::unordered(&[entry], level).with_symbol(symbol.as_deref()));
+            engine.render(&List::unordered(&[entry], level).with_symbol(icon.as_deref()));
         }
         Commands::Line {
             level,
-            line_type,
             style,
+            weight,
             color,
         } => {
-            let tok = color.as_deref().and_then(SemanticToken::from_name);
-            engine.render(
-                &Text::rule(level, tok).with_rule_styles(line_type.as_deref(), style.as_deref()),
-            );
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            let mut widget =
+                Text::rule(level, None).with_rule_styles(style.as_deref(), weight.as_deref());
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
+            }
+            engine.render(&widget);
         }
         Commands::Color {
-            token,
+            kind,
+            color,
             bold,
             no_newline,
             text,
         } => {
+            let resolved = if let Some(c) = color.as_deref() {
+                parse_color_or_exit(engine, c)
+            } else if let Some(k) = kind.as_deref() {
+                parse_state_type_or_exit(engine, k).as_str().to_string()
+            } else {
+                "default".to_string()
+            };
             let joined = text.join(" ");
             let painted = if bold {
-                engine.bold(&joined, &token)
+                engine.bold(&joined, &resolved)
             } else {
-                engine.color(&joined, &token)
+                engine.color(&joined, &resolved)
             };
             if no_newline {
                 engine.write_stdout_raw(&painted);
@@ -112,52 +167,81 @@ pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
                     .with_width(width),
             );
         }
-        Commands::Quote {
-            level,
-            citation,
-            text,
-        } => {
+        Commands::Quote { level, quote, text } => {
             let joined = text.join(" ");
             let mut widget = Quote::new(&joined, level);
-            if let Some(cit) = citation.as_deref() {
-                widget = widget.with_citation(cit);
+            if let Some(q) = quote.as_deref() {
+                widget = widget.with_citation(q);
             }
             engine.render(&widget);
         }
         Commands::Alert {
             kind,
-            title,
+            label,
             compact,
+            level,
             text,
         } => {
+            let parsed = AlertType::parse_strict(&kind).unwrap_or_else(|| {
+                fail_cli(
+                    engine,
+                    &format!(
+                        "Invalid alert type '{kind}' (expected: notice, info, hint, success, warning, error, critical, debug, note, tip, important, caution)"
+                    ),
+                )
+            });
             let joined = text.join(" ");
-            let mut widget = Alert::new(AlertKind::from_name(&kind), &joined, compact);
-            if let Some(t) = title.as_deref() {
-                widget = widget.with_title(t);
+            let mut widget = Alert::new(parsed, &joined, compact).with_level(level);
+            if let Some(lbl) = label.as_deref() {
+                widget = widget.with_title(lbl);
             }
             engine.render(&widget);
         }
-        Commands::Label { token, text } => {
-            let tok = Theme::parse_semantic_token(&token, SemanticToken::Info);
-            engine.render(&Badge::label(&text.join(" "), tok));
+        Commands::Label { kind, color, text } => {
+            let sem = parse_state_type_or_exit(engine, &kind);
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            let joined = text.join(" ");
+            let mut widget = Badge::label(&joined, sem);
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
+            }
+            engine.render(&widget);
         }
-        Commands::Badge { icon, token, text } => {
-            let tok = Theme::parse_semantic_token(&token, SemanticToken::Success);
-            engine.render(&Badge::new(&icon, &text.join(" "), tok));
+        Commands::Badge {
+            icon,
+            kind,
+            color,
+            text,
+        } => {
+            let sem = parse_state_type_or_exit(engine, &kind);
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            let joined = text.join(" ");
+            let mut widget = Badge::new(&icon, &joined, sem);
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
+            }
+            engine.render(&widget);
         }
         Commands::Gauge {
             value,
             max,
             label,
             width,
-            token,
+            kind,
+            color,
+            soft,
+            hard,
         } => {
-            let tok = Theme::parse_semantic_token(&token, SemanticToken::Info);
-            engine.render(
-                &Progress::capacity(value, max, label.as_deref())
-                    .with_width(width)
-                    .with_token(tok),
-            );
+            let sem = parse_state_type_or_exit(engine, &kind);
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            let mut widget = Progress::capacity(value, max, label.as_deref())
+                .with_width(width)
+                .with_type(sem)
+                .with_thresholds(Some(soft), Some(hard));
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
+            }
+            engine.render(&widget);
         }
         Commands::Progress {
             value,
@@ -166,34 +250,36 @@ pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
             placement,
             embedded,
             width,
-            token,
-            soft,
-            hard,
+            kind,
+            color,
         } => {
             let pct_placement = match placement.trim().to_ascii_lowercase().as_str() {
                 "before" => PercentPlacement::Before,
                 "hidden" | "none" => PercentPlacement::Hidden,
                 _ => PercentPlacement::After,
             };
-            let tok = Theme::parse_semantic_token(&token, SemanticToken::Highlight);
-            engine.render(
-                &Progress::new(value, max, label.as_deref())
-                    .with_placement(pct_placement)
-                    .with_embedded(embedded)
-                    .with_width(width)
-                    .with_token(tok)
-                    .with_thresholds(soft, hard),
-            );
+            let clean_color = color.as_deref().map(|c| parse_color_or_exit(engine, c));
+            let mut widget = Progress::new(value, max, label.as_deref())
+                .with_placement(pct_placement)
+                .with_embedded(embedded)
+                .with_width(width);
+            if let Some(k) = kind.as_deref() {
+                widget = widget.with_type(parse_state_type_or_exit(engine, k));
+            }
+            if let Some(ref c) = clean_color {
+                widget = widget.with_color(c);
+            }
+            engine.render(&widget);
         }
         Commands::Table {
-            title,
+            label,
             headers,
             no_borders,
             key_color,
             rows,
         } => handle_table(
             engine,
-            &title,
+            &label,
             &headers,
             no_borders,
             key_color.as_deref(),
@@ -206,7 +292,7 @@ pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
                 .map(|(i, s)| FlowNode {
                     id: format!("step_{i}"),
                     label: s.clone(),
-                    token: SemanticToken::Title0,
+                    semantic_type: SemanticType::Default,
                 })
                 .collect();
             engine.render(&Flow::new(Some(&label), &nodes));
@@ -214,7 +300,7 @@ pub fn dispatch(engine: &mut ReportEngine, cmd: Commands) {
         Commands::Json { payload } => {
             let Ok(val) = serde_json::from_str::<serde_json::Value>(&payload) else {
                 engine.render(&Status::new(
-                    StatusKind::Error,
+                    StatusType::Error,
                     "Invalid JSON payload passed to kuatiar json",
                     1,
                 ));
@@ -239,13 +325,13 @@ fn handle_theme(engine: &mut ReportEngine, action: ThemeAction) {
                         ListEntry {
                             text: format!("{name} (active)"),
                             nested: false,
-                            token: Some(SemanticToken::Success),
+                            semantic_type: Some(SemanticType::Success),
                         }
                     } else {
                         ListEntry {
                             text: name,
                             nested: false,
-                            token: None,
+                            semantic_type: None,
                         }
                     }
                 })
@@ -261,14 +347,14 @@ fn handle_theme(engine: &mut ReportEngine, action: ThemeAction) {
                     Ok(dest) => {
                         engine.set_theme(loaded.clone());
                         engine.render(&Status::new(
-                            StatusKind::Success,
+                            StatusType::Success,
                             &format!("Loaded theme '{}' -> {}", loaded.name, dest.display()),
                             1,
                         ));
                     }
                     Err(err) => {
                         engine.render(&Status::new(
-                            StatusKind::Error,
+                            StatusType::Error,
                             &format!("Failed to write kuatiar.ini: {err}"),
                             1,
                         ));
@@ -278,7 +364,7 @@ fn handle_theme(engine: &mut ReportEngine, action: ThemeAction) {
             }
             Err(err) => {
                 engine.render(&Status::new(
-                    StatusKind::Error,
+                    StatusType::Error,
                     &format!("Could not load theme '{name}': {err}"),
                     1,
                 ));
@@ -329,15 +415,18 @@ fn handle_table(
             .collect()
     };
 
+    let clean_key_color = key_color
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| parse_color_or_exit(engine, s));
+
     let multi_col_hint = parsed_headers.len() > 2;
     let parsed_rows: Vec<Vec<String>> = rows
         .iter()
         .map(|entry| {
             let mut cols = split_table_row(entry, multi_col_hint);
-            if let (Some(tok), Some(first)) = (key_color, cols.first_mut()) {
-                if !tok.trim().is_empty() {
-                    *first = engine.bold(first, tok);
-                }
+            if let (Some(ref tok), Some(first)) = (&clean_key_color, cols.first_mut()) {
+                *first = engine.bold(first, tok);
             }
             cols
         })

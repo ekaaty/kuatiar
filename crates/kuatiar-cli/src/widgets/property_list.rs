@@ -5,7 +5,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use kuatiar_protocols::outputs::v1::{PropertyEntry, PropertyListDTO};
-use kuatiar_protocols::SemanticToken;
+use kuatiar_protocols::SemanticType;
 
 use crate::engine::{Reporter, Widget};
 use crate::primitives::{Row, RowSource, RowStyle, Span, SpanRole, TextAlign};
@@ -43,9 +43,19 @@ impl Widget for PropertyList<'_> {
         let is_rich = reporter.is_rich();
 
         for entry in self.entries {
-            let key_span = Span::bold_token(format!("{}: ", entry.key), SemanticToken::Warning);
-            let val_span = match entry.token {
-                Some(tok) => Span::from_token(&entry.value, tok),
+            let key_span = Span::bold_type(format!("{}: ", entry.key), SemanticType::Warning);
+            if is_rich && entry.value.contains('\x1b') {
+                let key_rendered = Row::new(
+                    RowSource::Spans(&[key_span], reporter.theme()),
+                    RowStyle::new(self.level, TextAlign::Left, None, Default::default()),
+                )
+                .render(reporter.theme(), true);
+                let safe_val = crate::terminal::sanitize_sgr_only(&entry.value);
+                reporter.write_stdout(&format!("{key_rendered}{safe_val}"));
+                continue;
+            }
+            let val_span = match entry.semantic_type {
+                Some(sem) => Span::from_type(&entry.value, sem),
                 None => Span::new(&entry.value, SpanRole::Plain),
             };
             let line = Row::new(

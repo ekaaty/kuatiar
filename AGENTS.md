@@ -24,7 +24,7 @@ Before exploring directories blindly, inspect the repository root to detect the 
 Load context files selectively to keep the context window lean:
 - **[`README.md`](README.md):** Project overview, purpose, architecture summary, and setup instructions. Read first when onboarding or working across modules.
 - **[`LICENSE`](LICENSE) / `LICENSE.md` / `LICENSES/`:** Authoritative project license text(s). Read before creating new files to ensure accurate `SPDX-License-Identifier` tags.
-- **[`PRIVACY.md`](PRIVACY.md):** Privacy policy, zero-telemetry guarantees, data retention table, and LGPD/GDPR compliance rules. Read and update before introducing any network calls, logging changes, or diagnostic data collection.
+- **[`PRIVACY.md`](PRIVACY.md):** If exists, contains the privacy policy, zero-telemetry guarantees, data retention table, and LGPD/GDPR compliance rules. Read and update before introducing any network calls, logging changes, or diagnostic data collection.
 - **[`.agents/index.md`](.agents/index.md):** Catalog of additional topics, detailed architectural guidelines, rationale for the 13 Clean Code principles, and bibliographic references. Read before writing code or making design decisions.
 - **[`.agents/best-practices.md`](.agents/best-practices.md):** Universal software design principles covering parameterized constructors, decoupled descriptors, YAGNI scope, and documentation hygiene.
 - **[`.agents/project.md`](.agents/project.md):** Project-specific threat model, path permissions, and handover checklist. Read before structural or multi-file changes.
