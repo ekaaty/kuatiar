@@ -38,11 +38,12 @@ impl OutputMode {
 
 pub struct ReportOptions {
     pub(crate) theme: Theme,
-    pub(crate) stdout: std::boxed::Box<dyn Write>,
-    pub(crate) stderr: std::boxed::Box<dyn Write>,
+    custom_stdout: Option<std::boxed::Box<dyn Write>>,
+    stderr: std::boxed::Box<dyn Write>,
     pub(crate) stdout_is_tty: bool,
     pub(crate) no_color: Option<bool>,
     pub(crate) mode: OutputMode,
+    pager: PagerMode,
     pub(crate) fixed_width: Option<usize>,
 }
 
@@ -55,22 +56,14 @@ impl Default for ReportOptions {
 impl ReportOptions {
     #[must_use]
     pub fn new() -> Self {
-        let mode = OutputMode::from_env();
-        let pager = PagerMode::from_env();
-        let stdout: std::boxed::Box<dyn Write> =
-            if mode != OutputMode::Json && pager != PagerMode::Never {
-                std::boxed::Box::new(PagerWriter::new(pager))
-            } else {
-                std::boxed::Box::new(io::stdout())
-            };
-
         Self {
             theme: Theme::default_theme(),
-            stdout,
+            custom_stdout: None,
             stderr: std::boxed::Box::new(io::stderr()),
             stdout_is_tty: io::stdout().is_terminal(),
             no_color: None,
-            mode,
+            mode: OutputMode::from_env(),
+            pager: PagerMode::from_env(),
             fixed_width: None,
         }
     }
@@ -87,7 +80,7 @@ impl ReportOptions {
         O: Write + 'static,
         E: Write + 'static,
     {
-        self.stdout = std::boxed::Box::new(stdout);
+        self.custom_stdout = Some(std::boxed::Box::new(stdout));
         self.stderr = std::boxed::Box::new(stderr);
         self.stdout_is_tty = false;
         self
@@ -95,8 +88,9 @@ impl ReportOptions {
 
     #[must_use]
     pub fn with_pager(mut self, mode: PagerMode) -> Self {
+        self.pager = mode;
         if mode != PagerMode::Never {
-            self.stdout = std::boxed::Box::new(PagerWriter::new(mode));
+            self.custom_stdout = None;
         }
         self
     }
@@ -156,5 +150,25 @@ impl ReportOptions {
             OutputMode::Rich => (true, false),
             OutputMode::Auto => (!no_color && self.stdout_is_tty, false),
         }
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn into_parts(
+        self,
+        json_mode: bool,
+    ) -> (
+        Theme,
+        std::boxed::Box<dyn Write>,
+        std::boxed::Box<dyn Write>,
+        Option<usize>,
+    ) {
+        let stdout = match self.custom_stdout {
+            Some(writer) => writer,
+            None if !json_mode && self.pager != PagerMode::Never => {
+                std::boxed::Box::new(PagerWriter::new(self.pager))
+            }
+            None => std::boxed::Box::new(io::stdout()),
+        };
+        (self.theme, stdout, self.stderr, self.fixed_width)
     }
 }

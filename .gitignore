@@ -33,6 +33,7 @@ MANIFEST
 *.buildinfo
 rpmbuild/
 .copr/build/
+.agents/bundle.txt
 
 # ==============================================================================
 # Generated Documentation & Security Audit Reports

@@ -10,6 +10,20 @@ use kuatiar_cli::{ReportEngine, ReportProtocol, Status, StatusType};
 
 const MAX_PIPE_EVENT_BYTES: u64 = 65_536;
 
+fn drain_until_newline(reader: &mut impl BufRead) {
+    while let Ok(avail) = reader.fill_buf() {
+        if avail.is_empty() {
+            break;
+        }
+        if let Some(pos) = avail.iter().position(|&b| b == b'\n') {
+            reader.consume(pos + 1);
+            break;
+        }
+        let len = avail.len();
+        reader.consume(len);
+    }
+}
+
 pub fn run_pipe(engine: &mut ReportEngine) {
     let stdin = io::stdin();
     let mut locked = stdin.lock();
@@ -32,12 +46,8 @@ pub fn run_pipe(engine: &mut ReportEngine) {
                 "Pipe event exceeded 64 KiB limit",
                 1,
             ));
-            let mut discard = Vec::new();
-            while let Ok(read) = locked.read_until(b'\n', &mut discard) {
-                if read == 0 || discard.ends_with(b"\n") {
-                    break;
-                }
-                discard.clear();
+            if !buf.ends_with(b"\n") {
+                drain_until_newline(&mut locked);
             }
             continue;
         }

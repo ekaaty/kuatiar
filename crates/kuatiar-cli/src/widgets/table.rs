@@ -7,7 +7,7 @@
 use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, TableDTO};
 
 use crate::engine::{Reporter, Widget};
-use crate::terminal::{sanitize_sgr_only, strip_ansi, visible_width};
+use crate::terminal::{sanitize_plain_inline, sanitize_sgr_only, visible_width};
 use crate::widgets::text::{render_rule, Text};
 
 #[derive(Debug, Clone)]
@@ -102,14 +102,14 @@ impl<'a> Table<'a> {
             } else {
                 self.headers
                     .iter()
-                    .map(|h| strip_ansi(&h.label).to_uppercase())
+                    .map(|h| sanitize_plain_inline(&h.label).to_uppercase())
                     .collect()
             };
-            let line = format_cells(&hdr_cells, widths, self.headers, |cell| {
+            let line = format_cells(&hdr_cells, widths, self.headers, rich, |cell| {
                 if !rich {
                     cell.to_string()
                 } else if cell.contains('\x1b') {
-                    sanitize_sgr_only(cell)
+                    format!("{}\x1b[0m", sanitize_sgr_only(cell))
                 } else {
                     reporter.bold(cell, &cfg.header_color)
                 }
@@ -119,11 +119,11 @@ impl<'a> Table<'a> {
         }
 
         for row in self.rows {
-            let line = format_cells(row, widths, self.headers, |cell| {
+            let line = format_cells(row, widths, self.headers, rich, |cell| {
                 if !rich {
-                    strip_ansi(cell)
+                    sanitize_plain_inline(cell)
                 } else if cell.contains('\x1b') {
-                    sanitize_sgr_only(cell)
+                    format!("{}\x1b[0m", sanitize_sgr_only(cell))
                 } else {
                     reporter.color(cell, "default")
                 }
@@ -174,9 +174,13 @@ fn compute_column_widths(
         return Vec::new();
     }
 
+    let mut min_w = vec![4usize; cols];
     let mut max_w = vec![4usize; cols];
+
     for (i, h) in headers.iter().enumerate() {
-        max_w[i] = max_w[i].max(visible_width(&h.label));
+        let hw = visible_width(&h.label).max(4);
+        min_w[i] = hw;
+        max_w[i] = max_w[i].max(hw);
     }
     for row in rows {
         for (i, cell) in row.iter().enumerate() {
@@ -186,35 +190,108 @@ fn compute_column_widths(
 
     let avail = term_width
         .saturating_sub(6 + (cols.saturating_sub(1) * 3))
-        .max(cols * 3);
+        .max(cols * 4);
     let total: usize = max_w.iter().sum();
     if total <= avail {
         return max_w;
     }
 
-    let mut scaled: Vec<usize> = max_w
-        .into_iter()
-        .map(|w| ((w * avail) / total).max(3))
-        .collect();
-
+    // 1. Reduz primeiro apenas as colunas que excedem a largura do próprio cabeçalho
+    let mut scaled = max_w;
     while scaled.iter().sum::<usize>() > avail {
         let Some((idx, _)) = scaled
             .iter()
             .enumerate()
-            .filter(|(_, &w)| w > 3)
+            .filter(|(i, &w)| w > min_w[*i])
             .max_by_key(|(_, &w)| w)
         else {
             break;
         };
         scaled[idx] -= 1;
     }
+
+    // 2. Fallback caso nem os cabeçalhos caibam no terminal
+    while scaled.iter().sum::<usize>() > avail {
+        let Some((idx, _)) = scaled
+            .iter()
+            .enumerate()
+            .filter(|(_, &w)| w > 4)
+            .max_by_key(|(_, &w)| w)
+        else {
+            break;
+        };
+        scaled[idx] -= 1;
+    }
+
     scaled
+}
+
+fn truncate_ansi(input: &str, max_width: usize) -> String {
+    if visible_width(input) <= max_width {
+        return input.to_string();
+    }
+    if max_width == 0 {
+        return String::new();
+    }
+
+    let target_w = max_width.saturating_sub(1);
+    let mut out = String::new();
+    let mut cur_w = 0usize;
+    let mut has_ansi = false;
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' {
+            has_ansi = true;
+            out.push(ch);
+            match chars.peek().copied() {
+                Some('[') => {
+                    out.push(chars.next().unwrap());
+                    for seq_ch in chars.by_ref() {
+                        out.push(seq_ch);
+                        if (0x40..=0x7e).contains(&(seq_ch as u32)) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    out.push(chars.next().unwrap());
+                    while let Some(seq_ch) = chars.next() {
+                        out.push(seq_ch);
+                        if seq_ch == '\x07' {
+                            break;
+                        }
+                        if seq_ch == '\x1b' && chars.peek() == Some(&'\\') {
+                            out.push(chars.next().unwrap());
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        let cw = visible_width(&ch.to_string());
+        if cur_w + cw > target_w {
+            break;
+        }
+        out.push(ch);
+        cur_w += cw;
+    }
+
+    out.push('…');
+    if has_ansi {
+        out.push_str("\x1b[0m");
+    }
+    out
 }
 
 fn format_cells<F>(
     cells: &[String],
     widths: &[usize],
     headers: &[ColumnSpec],
+    rich: bool,
     mut paint: F,
 ) -> String
 where
@@ -226,8 +303,14 @@ where
         .enumerate()
         .map(|(i, &w)| {
             let raw = cells.get(i).map(String::as_str).unwrap_or("");
+            let sanitized = if rich {
+                sanitize_sgr_only(raw)
+            } else {
+                sanitize_plain_inline(raw)
+            };
+            let fitted = truncate_ansi(&sanitized, w);
             let align = headers.get(i).map_or(ColAlign::Left, |h| h.align);
-            let pad = w.saturating_sub(visible_width(raw));
+            let pad = w.saturating_sub(visible_width(&fitted));
             let (left_pad, right_pad) = match align {
                 ColAlign::Left => (0, pad),
                 ColAlign::Right => (pad, 0),
@@ -235,7 +318,7 @@ where
             };
             let suffix = if i == last { "" } else { "   " };
             let aligned = format!(
-                "{}{raw}{}{suffix}",
+                "{}{fitted}{}{suffix}",
                 " ".repeat(left_pad),
                 " ".repeat(right_pad)
             );

@@ -21,6 +21,24 @@ pub fn strip_ansi(text: &str) -> String {
     visible_chars(text).collect()
 }
 
+/// Strips all escape sequences and unsafe control characters while preserving `\n` and `\t`.
+#[must_use]
+pub fn sanitize_plain(text: &str) -> String {
+    strip_ansi(text)
+        .chars()
+        .filter(|&c| !c.is_control() || c == '\n' || c == '\t')
+        .collect()
+}
+
+/// Strips all escape sequences and all control characters (including `\n` and `\r`).
+#[must_use]
+pub fn sanitize_plain_inline(text: &str) -> String {
+    strip_ansi(text)
+        .chars()
+        .filter(|&c| !c.is_control())
+        .collect()
+}
+
 /// Computes the visible terminal cell width of `text`, ignoring CSI (`\x1b[...m`)
 /// and OSC (`\x1b]...\x07` / `\x1b]...\x1b\\`) escape sequences.
 #[must_use]
@@ -130,7 +148,10 @@ fn skip_escape_sequence(after_esc: &str) -> &str {
 
 fn char_display_width(ch: char) -> usize {
     let cp = ch as u32;
-    if cp < 0x20 || cp == 0x7f || (0x200b..=0x200d).contains(&cp) || (0xfe00..=0xfe0f).contains(&cp)
+    if cp < 0x20
+        || (0x7f..=0x9f).contains(&cp)
+        || (0x200b..=0x200d).contains(&cp)
+        || (0xfe00..=0xfe0f).contains(&cp)
     {
         return 0;
     }

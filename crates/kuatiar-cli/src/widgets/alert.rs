@@ -11,7 +11,7 @@ use crate::engine::{Reporter, Widget};
 use crate::primitives::{
     Box, BoxSource, BoxStyle, CellStyle, Row, RowSource, RowStyle, Span, SpanRole,
 };
-use crate::terminal::wrap_visible;
+use crate::terminal::{sanitize_plain_inline, wrap_visible};
 
 #[derive(Debug, Clone)]
 pub struct Alert<'a> {
@@ -105,10 +105,13 @@ impl Widget for Alert<'_> {
         let style = BoxStyle::callout(sem_type, 0.16, self.level);
         let theme = reporter.theme();
 
-        let title_str = self
+        let sanitized_title = self
             .title
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
+            .map(sanitize_plain_inline)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let title_str = sanitized_title
+            .as_deref()
             .unwrap_or_else(|| self.kind.label());
 
         let header_label = if reporter.is_rich() {
@@ -129,15 +132,21 @@ impl Widget for Alert<'_> {
             let combined = format!("{prefix}{}", self.text);
             for (idx, raw) in wrap_visible(&combined, inner_w).into_iter().enumerate() {
                 if idx == 0 {
-                    let body_rest = raw.strip_prefix(&prefix).unwrap_or("");
-                    let spans = [
-                        header_span.clone(),
-                        Span::new(format!(" {body_rest}"), SpanRole::Plain),
-                    ];
-                    rows.push(Row::new(
-                        RowSource::Spans(&spans, theme),
-                        RowStyle::default(),
-                    ));
+                    if let Some(body_rest) = raw.strip_prefix(&prefix) {
+                        let spans = [
+                            header_span.clone(),
+                            Span::new(format!(" {body_rest}"), SpanRole::Plain),
+                        ];
+                        rows.push(Row::new(
+                            RowSource::Spans(&spans, theme),
+                            RowStyle::default(),
+                        ));
+                    } else {
+                        rows.push(Row::new(
+                            RowSource::Text(&raw, CellStyle::default()),
+                            RowStyle::default(),
+                        ));
+                    }
                 } else {
                     rows.push(Row::new(
                         RowSource::Text(&raw, CellStyle::default()),

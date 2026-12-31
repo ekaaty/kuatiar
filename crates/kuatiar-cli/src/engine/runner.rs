@@ -32,13 +32,14 @@ impl ReportEngine {
     #[must_use]
     pub fn new(options: ReportOptions) -> Self {
         let (use_rich, json_mode) = options.resolve_flags();
+        let (theme, stdout, stderr, fixed_width) = options.into_parts(json_mode);
         Self {
-            theme: options.theme,
-            stdout: options.stdout,
-            stderr: options.stderr,
+            theme,
+            stdout,
+            stderr,
             use_rich,
             json_mode,
-            fixed_width: options.fixed_width,
+            fixed_width,
         }
     }
 
