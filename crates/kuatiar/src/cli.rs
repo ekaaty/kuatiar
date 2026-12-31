@@ -268,18 +268,15 @@ pub fn build_engine(cli: &Cli) -> ReportEngine {
     };
     opts = opts.with_theme(theme);
 
-    let mode = match OutputMode::parse(&cli.output) {
-        OutputMode::Auto => OutputMode::from_env(),
-        explicit => explicit,
-    };
+    let mode = OutputMode::parse(&cli.output);
     opts = opts.with_mode(mode);
 
-    if !cli.pipe && mode != OutputMode::Json {
-        let pager = PagerMode::parse(&cli.pager);
-        if pager != PagerMode::Never {
-            opts = opts.with_pager(pager);
-        }
-    }
+    let pager = if cli.pipe || mode == OutputMode::Json {
+        PagerMode::Never
+    } else {
+        PagerMode::parse(&cli.pager)
+    };
+    opts = opts.with_pager(pager);
 
     if let Some(w) = cli.width {
         opts = opts.with_width(w);

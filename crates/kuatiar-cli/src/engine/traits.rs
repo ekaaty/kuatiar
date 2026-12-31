@@ -7,6 +7,7 @@
 use kuatiar_protocols::outputs::v1::{OutputDTO, OutputEnvelope};
 
 use crate::primitives::{CellStyle, Row, RowSource, RowStyle};
+use crate::terminal::sanitize_plain;
 use crate::theme::Theme;
 
 pub trait Widget {
@@ -51,7 +52,19 @@ pub trait Reporter {
         };
         if !self.is_rich() || cleaned.is_empty() || cleaned.eq_ignore_ascii_case("none") {
             let indent = "  ".repeat(level);
-            return format!("{indent}{msg}");
+            let safe_msg = sanitize_plain(msg);
+            return safe_msg
+                .split('\n')
+                .enumerate()
+                .map(|(i, line)| {
+                    if i == 0 {
+                        format!("{indent}{line}")
+                    } else {
+                        line.to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
         }
 
         let cell_style = CellStyle::new(cleaned, false);

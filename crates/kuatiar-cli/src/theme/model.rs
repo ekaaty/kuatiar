@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 use kuatiar_protocols::SemanticType;
@@ -185,17 +186,7 @@ impl Theme {
 
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Self, ThemeError> {
         let p = path.as_ref();
-        let meta = fs::metadata(p).map_err(|source| ThemeError::Io {
-            path: p.display().to_string(),
-            source,
-        })?;
-        if meta.len() > MAX_THEME_BYTES as u64 {
-            return Err(ThemeError::Oversized(p.display().to_string()));
-        }
-        let content = fs::read_to_string(p).map_err(|source| ThemeError::Io {
-            path: p.display().to_string(),
-            source,
-        })?;
+        let content = read_bounded_file(p, MAX_THEME_BYTES)?;
         let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("custom");
         Ok(Self::from_ini_str(&content, stem))
     }
@@ -229,6 +220,56 @@ impl Theme {
         theme.adapt_to_terminal(TerminalBackground::detect());
         theme
     }
+}
+
+pub(crate) fn read_bounded_file(path: &Path, max_bytes: usize) -> Result<String, ThemeError> {
+    let pre_meta = fs::metadata(path).map_err(|source| ThemeError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    if !pre_meta.file_type().is_file() {
+        return Err(ThemeError::Io {
+            path: path.display().to_string(),
+            source: std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "theme path is not a regular file",
+            ),
+        });
+    }
+
+    let file = fs::File::open(path).map_err(|source| ThemeError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    let opened_meta = file.metadata().map_err(|source| ThemeError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    if !opened_meta.file_type().is_file() {
+        return Err(ThemeError::Io {
+            path: path.display().to_string(),
+            source: std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "theme path is not a regular file",
+            ),
+        });
+    }
+
+    let mut buf = Vec::new();
+    let bytes_read = file
+        .take((max_bytes as u64) + 1)
+        .read_to_end(&mut buf)
+        .map_err(|source| ThemeError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
+    if bytes_read > max_bytes {
+        return Err(ThemeError::Oversized(path.display().to_string()));
+    }
+    String::from_utf8(buf).map_err(|err| ThemeError::Io {
+        path: path.display().to_string(),
+        source: std::io::Error::new(std::io::ErrorKind::InvalidData, err),
+    })
 }
 
 pub(crate) fn sanitize_ini_value(raw: &str) -> Option<String> {

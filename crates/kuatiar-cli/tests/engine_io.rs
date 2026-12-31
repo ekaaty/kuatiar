@@ -6,8 +6,8 @@
 
 mod common;
 
-use common::{plain_engine, rich_engine};
-use kuatiar_cli::{OutputMode, RawData};
+use common::{plain_engine, rich_engine, SharedBuffer};
+use kuatiar_cli::{OutputMode, PagerMode, RawData, ReportEngine, ReportOptions};
 use serde::Serialize;
 
 #[test]
@@ -22,18 +22,9 @@ fn terminal_width_and_direct_stream_writers() {
     engine.write_stderr("stderr-line");
     engine.flush();
 
-    assert_eq!(
-        kuatiar_cli::PagerMode::parse("auto"),
-        kuatiar_cli::PagerMode::Auto
-    );
-    assert_eq!(
-        kuatiar_cli::PagerMode::parse("always"),
-        kuatiar_cli::PagerMode::Always
-    );
-    assert_eq!(
-        kuatiar_cli::PagerMode::parse("never"),
-        kuatiar_cli::PagerMode::Never
-    );
+    assert_eq!(PagerMode::parse("auto"), PagerMode::Auto);
+    assert_eq!(PagerMode::parse("always"), PagerMode::Always);
+    assert_eq!(PagerMode::parse("never"), PagerMode::Never);
     assert_eq!(out.as_string(), "raw-stdout-line\n");
     assert_eq!(err.as_string(), "err-stderr-line\n");
 }
@@ -71,6 +62,38 @@ fn raw_data_renders_pretty_plain_and_rich_highlighted_output() {
     let rich_str = rich_out.as_string();
     assert!(rich_str.contains("node01"));
     assert!(rich_str.contains('\x1b'));
+}
+
+#[test]
+fn raw_data_neutralizes_c1_and_del_controls() {
+    let payload = serde_json::json!({
+        "csi": "bad\u{009b}31mtext",
+        "del": "a\u{007f}b"
+    });
+    let (mut plain_ui, plain_out, _) = plain_engine(80);
+    RawData::new(&payload)
+        .try_render(&mut plain_ui)
+        .expect("raw_data c1");
+    let rendered = plain_out.as_string();
+    assert!(!rendered.contains('\u{009b}'));
+    assert!(!rendered.contains('\u{007f}'));
+    assert!(rendered.contains("\\u009b"));
+    assert!(rendered.contains("\\u007f"));
+}
+
+#[test]
+fn report_options_with_json_and_pager_never_override_deferred_pager() {
+    let out = SharedBuffer::default();
+    let err = SharedBuffer::default();
+    let mut engine = ReportEngine::new(
+        ReportOptions::new()
+            .with_pager(PagerMode::Always)
+            .with_writers(out.clone(), err)
+            .with_json(true),
+    );
+    assert!(engine.is_json());
+    engine.write_stdout("{\"ok\":true}");
+    assert_eq!(out.as_string(), "{\"ok\":true}\n");
 }
 
 #[test]

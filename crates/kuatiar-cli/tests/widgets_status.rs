@@ -8,7 +8,7 @@ mod common;
 
 use common::{json_engine, plain_engine, rich_engine};
 use kuatiar_cli::{
-    Alert, AlertType, Badge, Flow, List, PropertyList, Status, StatusType, OUTPUT_SCHEMA,
+    Alert, AlertType, Badge, Flow, List, PropertyList, Status, StatusType, Text, OUTPUT_SCHEMA,
 };
 use kuatiar_protocols::outputs::v1::{FlowNode, ListEntry, PropertyEntry};
 use kuatiar_protocols::SemanticType;
@@ -39,6 +39,13 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
     }];
     ui.render(&List::unordered(&flagged, 1).with_symbol(Some("⚑")));
 
+    let no_marker = [ListEntry {
+        text: "\x1b]2;evil\x07PlainItem".to_string(),
+        nested: false,
+        semantic_type: None,
+    }];
+    ui.render(&List::unordered(&no_marker, 1).with_symbol(Some("")));
+
     let ordered = [
         ListEntry {
             text: "First".to_string(),
@@ -68,6 +75,7 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
         "▫ Top bullet",
         "• Nested bullet",
         "⚑ Flagged item",
+        "PlainItem",
         "1. First",
         "2. Second",
         "▪ Notice on stdout",
@@ -81,6 +89,8 @@ fn lists_and_status_routing_to_stdout_and_stderr() {
             "missing {expected:?} in stdout:\n{stdout_str}"
         );
     }
+    assert!(!stdout_str.contains('\x1b'));
+    assert!(!stdout_str.contains('\x07'));
 
     assert!(stderr_str.contains("✖ Error on stderr"));
     assert!(stderr_str.contains("▲ Critical on stderr"));
@@ -112,9 +122,15 @@ fn alerts_and_badges_in_rich_plain_and_json_modes() {
     assert!(rich_str.contains("TIP"));
 
     let (mut plain_ui, plain_out, plain_err) = plain_engine(60);
-    plain_ui.render(&Badge::label("BETA", SemanticType::Info));
+    plain_ui.render(&Badge::label("\x1b[31mBETA\x1b[0m", SemanticType::Info));
     plain_ui.render(&Badge::new("✔", "READY", SemanticType::Success));
     plain_ui.render(&Alert::new(AlertType::Note, "Plain alert", true));
+    plain_ui.render(
+        &Alert::new(AlertType::Note, "Body survives", true)
+            .with_title("Line1\nLine2")
+            .with_level(1),
+    );
+    plain_ui.render(&Text::caption("\x1b]2;spoof\x07CleanCaption", 1));
     plain_ui.render(&Alert::new(AlertType::Note, "Indented alert", true).with_level(3));
     plain_ui.render(&Alert::new(AlertType::Caution, "Direct stderr alert", true));
 
@@ -123,10 +139,13 @@ fn alerts_and_badges_in_rich_plain_and_json_modes() {
     assert!(plain_str.contains("[ BETA ]"));
     assert!(plain_str.contains("[ ✔ READY ]"));
     assert!(plain_str.contains("  ▎  [NOTE] Plain alert"));
+    assert!(plain_str.contains("Body survives"));
+    assert!(plain_str.contains("CleanCaption"));
     assert!(plain_str.contains("      ▎  [NOTE] Indented alert"));
     assert!(!plain_str.contains("Direct stderr alert"));
     assert_eq!(plain_err_str.matches("Direct stderr alert").count(), 1);
     assert!(!plain_str.contains('\x1b'));
+    assert!(!plain_str.contains('\x07'));
 
     let (mut json_ui, json_out, _) = json_engine(60);
     json_ui.render(&Alert::new(AlertType::Caution, "Critical failure", false).with_level(2));

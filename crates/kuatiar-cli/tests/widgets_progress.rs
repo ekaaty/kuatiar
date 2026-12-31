@@ -29,12 +29,16 @@ fn progress_linear_capacity_bands_and_live_updates() {
             .with_placement(PercentPlacement::Hidden)
             .with_bands(&[(0.0, SemanticType::Info), (50.0, SemanticType::Warning)]),
     );
+    ui.render(&Progress::new(50.0, 100.0, Some("\x1b]2;evil\x07SafeLabel")).with_width(8));
 
     let s = out.as_string();
     assert!(s.contains("  ━━━━━─────\n"));
     assert!(s.contains("  Root Volume ━━━━──────\n"));
     assert!(s.contains("Disk ━━━━━━━━━━━━━━━━━━━━────  85%"));
     assert!(s.contains(" 50% ━━━━━━──────"));
+    assert!(s.contains("SafeLabel"));
+    assert!(!s.contains('\x1b'));
+    assert!(!s.contains('\x07'));
 
     let (mut rich_ui, rich_out, _) = rich_engine(60);
     rich_ui.render(&Progress::capacity(40.0, 100.0, Some("Cache")).with_width(10));

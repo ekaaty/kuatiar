@@ -63,6 +63,21 @@ fn theme_defaults_symbols_config_and_security() {
         ThemeError::Oversized(_)
     ));
 
+    #[cfg(unix)]
+    {
+        let fifo = dir.path().join("trap.theme");
+        let status = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .expect("mkfifo");
+        if status.success() {
+            assert!(matches!(
+                Theme::from_file(&fifo).unwrap_err(),
+                ThemeError::Io { .. }
+            ));
+        }
+    }
+
     // Unified Kuatiar theme with custom [Symbols] and safe fallback for notice/hint
     let custom_path = dir.path().join("Markdown.theme");
     fs::write(
@@ -143,6 +158,7 @@ fn ansi_width_strip_and_wrapping() {
     assert_eq!(visible_width(&osc_bel), 4);
     assert_eq!(visible_width("✔ OK"), 4);
     assert_eq!(visible_width("漢字"), 4);
+    assert_eq!(visible_width("a\u{009b}b"), 2);
 
     let styled = "\x1b[1;32mabcdefghij\x1b[0m";
     let wrapped = wrap_visible(styled, 4);

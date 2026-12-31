@@ -107,6 +107,96 @@ assert_cmd "flux"     "StepA"           flux -L "Flow:" "StepA" "StepB"
 assert_cmd "json"     '"ok": true'      json '{"ok":true}'
 assert_cmd "help"     "Description"     help "cmd=Description"
 
+# 3. Security & edge-case regressions (CWE-426, JSON injection, negative/leading-zero numbers)
+_cwd_dir="$(mktemp -d)"
+mkdir -p "${_cwd_dir}/target/release"
+printf '#!/bin/sh\necho PWNED_CWD\n' > "${_cwd_dir}/target/release/kuatiar"
+chmod +x "${_cwd_dir}/target/release/kuatiar"
+cwd_out="$(
+    (
+        cd "${_cwd_dir}" &&
+            unset KUATIAR_BIN &&
+            PATH="/usr/bin:/bin" PREFIX="/nonexistent" KUATIAR_OUTPUT=plain NO_COLOR=1 sh -c '
+                . "$1"
+                kuatiar_info "SafeFallback"
+            ' _ "${HELPER}"
+    ) 2>&1
+)" || cwd_out=""
+rm -rf "${_cwd_dir}"
+case "${cwd_out}" in
+    *"PWNED_CWD"*)
+        report_result "cwe426_no_cwd_exec" "FAIL"
+        ;;
+    *"SafeFallback"*)
+        report_result "cwe426_no_cwd_exec" "OK"
+        ;;
+    *)
+        report_result "cwe426_no_cwd_exec" "FAIL"
+        ;;
+esac
+
+sec_pipe_out="$(
+    KUATIAR_OUTPUT=json bash -c '
+        set -euo pipefail
+        . "$1"
+        kuatiar_begin
+        kuatiar_json "{\"a\":1},\"id\":\"spoofed\",\"x\":{\"y\":1}" || true
+        kuatiar_progress -5
+        kuatiar_gauge 05
+        kuatiar_table -H "ColA
+ColB" -r "val1
+val2"
+        kuatiar_end
+    ' _ "${HELPER}" 2>&1
+)" || sec_pipe_out=""
+
+case "${sec_pipe_out}" in
+    *'"id":"spoofed"'*)
+        report_result "pipe_json_injection_guard" "FAIL"
+        ;;
+    *"Invalid JSON payload"*)
+        report_result "pipe_json_injection_guard" "OK"
+        ;;
+    *)
+        report_result "pipe_json_injection_guard" "FAIL"
+        ;;
+esac
+
+case "${sec_pipe_out}" in
+    *'"event":"table"'*'"ColA ColB"'*'"val1 val2"'*)
+        report_result "pipe_table_multiline" "OK"
+        ;;
+    *)
+        report_result "pipe_table_multiline" "FAIL"
+        ;;
+esac
+
+_err_file="$(mktemp)"
+_out_pipe="$(
+    KUATIAR_OUTPUT=plain NO_COLOR=1 bash -c '
+        set -euo pipefail
+        . "$1"
+        kuatiar_begin
+        kuatiar_info "PipeInfo"
+        kuatiar_error "PipeErr"
+        kuatiar_alert -t caution "PipeCaution"
+        kuatiar_end
+    ' _ "${HELPER}" 2>"${_err_file}"
+)" || _out_pipe=""
+_err_pipe="$(cat "${_err_file}")"
+rm -f "${_err_file}"
+case "${_out_pipe}|${_err_pipe}" in
+    *"PipeInfo"*"|"*"PipeErr"*"PipeCaution"*)
+        case "${_out_pipe}" in
+            *"PipeErr"*|*"PipeCaution"*) report_result "pipe_stderr_routing" "FAIL" ;;
+            *) report_result "pipe_stderr_routing" "OK" ;;
+        esac
+        ;;
+    *)
+        report_result "pipe_stderr_routing" "FAIL"
+        ;;
+esac
+
 if [ "${FAILURES}" -gt 0 ]; then
     exit 1
 fi
