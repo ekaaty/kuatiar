@@ -174,9 +174,13 @@ fn compute_column_widths(
         return Vec::new();
     }
 
+    let mut min_w = vec![4usize; cols];
     let mut max_w = vec![4usize; cols];
+
     for (i, h) in headers.iter().enumerate() {
-        max_w[i] = max_w[i].max(visible_width(&h.label));
+        let hw = visible_width(&h.label).max(4);
+        min_w[i] = hw;
+        max_w[i] = max_w[i].max(hw);
     }
     for row in rows {
         for (i, cell) in row.iter().enumerate() {
@@ -186,29 +190,85 @@ fn compute_column_widths(
 
     let avail = term_width
         .saturating_sub(6 + (cols.saturating_sub(1) * 3))
-        .max(cols * 3);
+        .max(cols * 4);
     let total: usize = max_w.iter().sum();
     if total <= avail {
         return max_w;
     }
 
-    let mut scaled: Vec<usize> = max_w
-        .into_iter()
-        .map(|w| ((w * avail) / total).max(3))
-        .collect();
-
+    // 1. Reduz primeiro apenas as colunas que excedem a largura do próprio cabeçalho
+    let mut scaled = max_w;
     while scaled.iter().sum::<usize>() > avail {
         let Some((idx, _)) = scaled
             .iter()
             .enumerate()
-            .filter(|(_, &w)| w > 3)
+            .filter(|(i, &w)| w > min_w[*i])
             .max_by_key(|(_, &w)| w)
         else {
             break;
         };
         scaled[idx] -= 1;
     }
+
+    // 2. Fallback caso nem os cabeçalhos caibam no terminal
+    while scaled.iter().sum::<usize>() > avail {
+        let Some((idx, _)) = scaled
+            .iter()
+            .enumerate()
+            .filter(|(_, &w)| w > 4)
+            .max_by_key(|(_, &w)| w)
+        else {
+            break;
+        };
+        scaled[idx] -= 1;
+    }
+
     scaled
+}
+
+fn truncate_ansi(input: &str, max_width: usize) -> String {
+    if visible_width(input) <= max_width {
+        return input.to_string();
+    }
+    if max_width == 0 {
+        return String::new();
+    }
+
+    let target_w = max_width.saturating_sub(1);
+    let mut out = String::new();
+    let mut cur_w = 0usize;
+    let mut has_ansi = false;
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' {
+            has_ansi = true;
+            out.push(ch);
+            if chars.peek() == Some(&'[') {
+                out.push(chars.next().unwrap());
+                for seq_ch in chars.by_ref() {
+                    out.push(seq_ch);
+                    if seq_ch.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+
+        let cw = visible_width(&ch.to_string());
+        if cur_w + cw > target_w {
+            break;
+        }
+        out.push(ch);
+        cur_w += cw;
+    }
+
+    out.push('…');
+    if has_ansi {
+        out.push_str("\x1b[0m");
+    }
+    out
 }
 
 fn format_cells<F>(
@@ -226,8 +286,9 @@ where
         .enumerate()
         .map(|(i, &w)| {
             let raw = cells.get(i).map(String::as_str).unwrap_or("");
+            let fitted = truncate_ansi(raw, w);
             let align = headers.get(i).map_or(ColAlign::Left, |h| h.align);
-            let pad = w.saturating_sub(visible_width(raw));
+            let pad = w.saturating_sub(visible_width(&fitted));
             let (left_pad, right_pad) = match align {
                 ColAlign::Left => (0, pad),
                 ColAlign::Right => (pad, 0),
@@ -235,7 +296,7 @@ where
             };
             let suffix = if i == last { "" } else { "   " };
             let aligned = format!(
-                "{}{raw}{}{suffix}",
+                "{}{fitted}{}{suffix}",
                 " ".repeat(left_pad),
                 " ".repeat(right_pad)
             );
