@@ -4,6 +4,7 @@
 //! SPDX-FileCopyrightText: 2026 Christian Tosta
 //! SPDX-License-Identifier: Apache-2.0
 
+use std::fmt::Write as _;
 use std::io;
 use std::sync::OnceLock;
 
@@ -22,6 +23,18 @@ fn json_token_regex() -> &'static Regex {
         )
         .expect("valid JSON tokenizer regex")
     })
+}
+
+fn neutralize_c1_controls(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if ch == '\x7f' || ('\u{0080}'..='\u{009f}').contains(&ch) {
+            let _ = write!(out, "\\u{:04x}", ch as u32);
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }
 
 #[derive(Debug, Clone)]
@@ -50,7 +63,9 @@ impl<'a, T: Serialize> RawData<'a, T> {
         }
 
         let indent = "  ".repeat(self.level);
-        let raw = serde_json::to_string_pretty(self.payload).map_err(io::Error::other)?;
+        let raw = neutralize_c1_controls(
+            &serde_json::to_string_pretty(self.payload).map_err(io::Error::other)?,
+        );
         if !reporter.is_rich() {
             for line in raw.lines() {
                 reporter.write_stdout(&format!("{indent}{line}"));

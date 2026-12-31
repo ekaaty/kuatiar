@@ -105,12 +105,17 @@ impl Write for PagerWriter {
         }
 
         if let Some(child) = self.child.as_mut() {
-            if let Some(stdin) = child.stdin.as_mut() {
-                if stdin.write_all(buf).is_err() {
-                    // User quit the pager early ('q'); discard remaining output gracefully
-                    self.child = None;
-                    self.passthrough_stdout = false;
+            let broken_pipe = match child.stdin.as_mut() {
+                Some(stdin) => stdin.write_all(buf).is_err(),
+                None => false,
+            };
+            if broken_pipe {
+                // User quit the pager early ('q'); reap child and discard remaining output
+                if let Some(mut dead_child) = self.child.take() {
+                    drop(dead_child.stdin.take());
+                    let _ = dead_child.wait();
                 }
+                self.passthrough_stdout = false;
             }
             return Ok(buf.len());
         }
@@ -161,8 +166,15 @@ fn spawn_pager_process() -> Option<Child> {
 
     let mut parts = raw_cmd.split_whitespace();
     let program = parts.next()?;
-    // Reject path traversal or shell metacharacters in pager binary name
-    if program.contains("..") || program.contains(';') || program.contains('|') {
+    // Reject relative paths, path traversal, or shell metacharacters in pager binary
+    if program.contains("..")
+        || program.contains(';')
+        || program.contains('|')
+        || program.contains('&')
+        || program.contains('`')
+        || program.contains('$')
+        || (program.contains('/') && !program.starts_with('/'))
+    {
         return None;
     }
 

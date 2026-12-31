@@ -9,6 +9,7 @@ use kuatiar_protocols::SemanticType;
 
 use crate::engine::{Reporter, Widget};
 use crate::primitives::{CellStyle, Row, RowSource, RowStyle};
+use crate::terminal::sanitize_plain_inline;
 use crate::theme::Theme;
 
 #[derive(Debug, Clone)]
@@ -90,7 +91,8 @@ impl<'a> Badge<'a> {
             None => self.text.to_string(),
         };
         if !use_rich {
-            return format!("[ {combined} ]");
+            let safe = sanitize_plain_inline(&combined);
+            return format!("[ {safe} ]");
         }
         let color_key = self
             .color

@@ -8,6 +8,7 @@ use kuatiar_protocols::outputs::v1::{ListDTO, ListEntry};
 
 use crate::engine::{Reporter, Widget};
 use crate::primitives::{Row, RowSource, RowStyle, Span, SpanRole};
+use crate::terminal::sanitize_plain_inline;
 use crate::theme::symbols::MISC_NONE;
 
 #[derive(Debug, Clone)]
@@ -103,7 +104,8 @@ impl Widget for List<'_> {
             };
 
             if marker == MISC_NONE {
-                reporter.write_stdout(&format!("{} {}", "  ".repeat(target_level), entry.text));
+                let safe_text = sanitize_plain_inline(&entry.text);
+                reporter.write_stdout(&format!("{} {safe_text}", "  ".repeat(target_level)));
                 continue;
             }
 

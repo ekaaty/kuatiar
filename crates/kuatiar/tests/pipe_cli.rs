@@ -195,3 +195,65 @@ fn pipe_mode_enforces_closed_semantic_type_on_badges() {
         "expected invalid semantic type error on stderr:\n{stderr}"
     );
 }
+
+#[test]
+fn pipe_mode_drains_oversized_line_without_swallowing_next_event() {
+    let bin = env!("CARGO_BIN_EXE_kuatiar");
+    let mut child = Command::new(bin)
+        .args(["--output", "plain", "--pipe"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn kuatiar --pipe");
+
+    let oversized_no_newline = "A".repeat(70_000);
+    let exact_boundary = format!("{}\n", "B".repeat(65_536));
+    let follow_up = r#"{"schema":"kuatiar.outputs.v1","event":"status","type":"success","level":1,"message":"After oversized"}"#;
+
+    let mut stdin = child.stdin.take().expect("stdin handle");
+    stdin
+        .write_all(oversized_no_newline.as_bytes())
+        .expect("write oversized");
+    stdin.write_all(b"\n").expect("write newline");
+    stdin
+        .write_all(exact_boundary.as_bytes())
+        .expect("write boundary");
+    stdin
+        .write_all(follow_up.as_bytes())
+        .expect("write follow_up");
+    stdin.write_all(b"\n").expect("write trailing newline");
+    drop(stdin);
+
+    let output = child.wait_with_output().expect("wait for kuatiar");
+    assert!(output.status.success());
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stdout.contains("After oversized"), "stdout:\n{stdout}");
+    assert!(!stdout.contains("AAAA"), "stdout:\n{stdout}");
+    assert!(!stdout.contains("BBBB"), "stdout:\n{stdout}");
+    assert_eq!(
+        stderr.matches("Pipe event exceeded 64 KiB limit").count(),
+        2,
+        "stderr:\n{stderr}"
+    );
+}
+
+#[test]
+fn json_mode_and_pipe_mode_ignore_kuatiar_pager_always() {
+    let bin = env!("CARGO_BIN_EXE_kuatiar");
+    let output = Command::new(bin)
+        .env("KUATIAR_PAGER", "always")
+        .env("KUATIAR_PAGER_CMD", "false")
+        .args(["--output", "json", "badge", "-t", "success", "OK"])
+        .output()
+        .expect("run kuatiar --output json");
+
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let parsed: Value = serde_json::from_str(stdout.trim()).expect("valid JSON");
+    assert_eq!(parsed["event"], "badge");
+    assert_eq!(parsed["text"], "OK");
+}

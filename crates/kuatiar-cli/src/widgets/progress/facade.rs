@@ -8,6 +8,7 @@ use kuatiar_protocols::outputs::v1::{ProgressDTO, ProgressRole};
 use kuatiar_protocols::SemanticType;
 
 use crate::engine::{Reporter, Widget};
+use crate::terminal::sanitize_plain_inline;
 use crate::theme::Theme;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -176,6 +177,7 @@ impl<'a> Progress<'a> {
         let label_prefix = self
             .label
             .map(str::trim_start)
+            .map(sanitize_plain_inline)
             .filter(|s| !s.is_empty())
             .map(|s| format!("{s} "))
             .unwrap_or_default();

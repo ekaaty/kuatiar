@@ -7,7 +7,7 @@
 use kuatiar_protocols::outputs::v1::{ColAlign, ColumnSpec, TableDTO};
 
 use crate::engine::{Reporter, Widget};
-use crate::terminal::{sanitize_sgr_only, strip_ansi, visible_width};
+use crate::terminal::{sanitize_plain_inline, sanitize_sgr_only, visible_width};
 use crate::widgets::text::{render_rule, Text};
 
 #[derive(Debug, Clone)]
@@ -102,14 +102,14 @@ impl<'a> Table<'a> {
             } else {
                 self.headers
                     .iter()
-                    .map(|h| strip_ansi(&h.label).to_uppercase())
+                    .map(|h| sanitize_plain_inline(&h.label).to_uppercase())
                     .collect()
             };
-            let line = format_cells(&hdr_cells, widths, self.headers, |cell| {
+            let line = format_cells(&hdr_cells, widths, self.headers, rich, |cell| {
                 if !rich {
                     cell.to_string()
                 } else if cell.contains('\x1b') {
-                    sanitize_sgr_only(cell)
+                    format!("{}\x1b[0m", sanitize_sgr_only(cell))
                 } else {
                     reporter.bold(cell, &cfg.header_color)
                 }
@@ -119,11 +119,11 @@ impl<'a> Table<'a> {
         }
 
         for row in self.rows {
-            let line = format_cells(row, widths, self.headers, |cell| {
+            let line = format_cells(row, widths, self.headers, rich, |cell| {
                 if !rich {
-                    strip_ansi(cell)
+                    sanitize_plain_inline(cell)
                 } else if cell.contains('\x1b') {
-                    sanitize_sgr_only(cell)
+                    format!("{}\x1b[0m", sanitize_sgr_only(cell))
                 } else {
                     reporter.color(cell, "default")
                 }
@@ -244,14 +244,30 @@ fn truncate_ansi(input: &str, max_width: usize) -> String {
         if ch == '\x1b' {
             has_ansi = true;
             out.push(ch);
-            if chars.peek() == Some(&'[') {
-                out.push(chars.next().unwrap());
-                for seq_ch in chars.by_ref() {
-                    out.push(seq_ch);
-                    if seq_ch.is_ascii_alphabetic() {
-                        break;
+            match chars.peek().copied() {
+                Some('[') => {
+                    out.push(chars.next().unwrap());
+                    for seq_ch in chars.by_ref() {
+                        out.push(seq_ch);
+                        if (0x40..=0x7e).contains(&(seq_ch as u32)) {
+                            break;
+                        }
                     }
                 }
+                Some(']') => {
+                    out.push(chars.next().unwrap());
+                    while let Some(seq_ch) = chars.next() {
+                        out.push(seq_ch);
+                        if seq_ch == '\x07' {
+                            break;
+                        }
+                        if seq_ch == '\x1b' && chars.peek() == Some(&'\\') {
+                            out.push(chars.next().unwrap());
+                            break;
+                        }
+                    }
+                }
+                _ => {}
             }
             continue;
         }
@@ -275,6 +291,7 @@ fn format_cells<F>(
     cells: &[String],
     widths: &[usize],
     headers: &[ColumnSpec],
+    rich: bool,
     mut paint: F,
 ) -> String
 where
@@ -286,7 +303,12 @@ where
         .enumerate()
         .map(|(i, &w)| {
             let raw = cells.get(i).map(String::as_str).unwrap_or("");
-            let fitted = truncate_ansi(raw, w);
+            let sanitized = if rich {
+                sanitize_sgr_only(raw)
+            } else {
+                sanitize_plain_inline(raw)
+            };
+            let fitted = truncate_ansi(&sanitized, w);
             let align = headers.get(i).map_or(ColAlign::Left, |h| h.align);
             let pad = w.saturating_sub(visible_width(&fitted));
             let (left_pad, right_pad) = match align {

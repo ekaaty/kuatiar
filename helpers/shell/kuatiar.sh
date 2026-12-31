@@ -33,14 +33,6 @@ _kuatiar_resolve_bin() {
         printf '%s\n' "${PREFIX}/bin/kuatiar"
         return 0
     fi
-    if [ -x "./target/release/kuatiar" ]; then
-        printf '%s\n' "./target/release/kuatiar"
-        return 0
-    fi
-    if [ -x "./target/debug/kuatiar" ]; then
-        printf '%s\n' "./target/debug/kuatiar"
-        return 0
-    fi
     if command -v kuatiar >/dev/null 2>&1; then
         command -v kuatiar
         return 0
@@ -86,6 +78,10 @@ _kuatiar_sanitize_num() {
             printf '%s' "${_def}"
             return
             ;;
+        0[0-9]*)
+            printf '%s' "${_def}"
+            return
+            ;;
     esac
 
     if [ "${_neg}" -eq 1 ]; then
@@ -101,8 +97,11 @@ _kuatiar_json_escape() {
         {
             gsub(/\\/, "\\\\")
             gsub(/"/, "\\\"")
+            gsub(/\010/, "\\b")
+            gsub(/\014/, "\\f")
             gsub(/\r/, "\\r")
             gsub(/\t/, "\\t")
+            gsub(/[\001-\037]/, "")
             if (NR > 1) printf "\\n"
             printf "%s", $0
         }
@@ -131,6 +130,13 @@ kuatiar_begin() {
         _KUATIAR_PIPE_OPEN=0
         return 0
     fi
+    case "${_kp_dir}" in
+        ""|*[!a-zA-Z0-9_./-]*)
+            rm -rf "${_kp_dir}" 2>/dev/null || true
+            _KUATIAR_PIPE_OPEN=0
+            return 0
+            ;;
+    esac
 
     _kp_fifo="${_kp_dir}/pipe"
     if ! mkfifo -m 0600 "${_kp_fifo}" 2>/dev/null; then
@@ -142,7 +148,7 @@ kuatiar_begin() {
     "${_KUATIAR_EXEC}" --pipe < "${_kp_fifo}" &
     _KUATIAR_PIPE_PID=$!
 
-    if ! eval "exec ${KUATIAR_FD}>\"${_kp_fifo}\""; then
+    if ! eval "exec ${KUATIAR_FD}>\"\${_kp_fifo}\""; then
         rm -rf "${_kp_dir}" 2>/dev/null || true
         kill "${_KUATIAR_PIPE_PID}" 2>/dev/null || true
         wait "${_KUATIAR_PIPE_PID}" 2>/dev/null || true
@@ -155,8 +161,14 @@ kuatiar_begin() {
     rm -rf "${_kp_dir}" 2>/dev/null || true
 
     _KUATIAR_PIPE_OPEN=1
-    export KUATIAR_SESSION_ACTIVE=1
-    trap 'kuatiar_end' EXIT
+    KUATIAR_SESSION_ACTIVE=1
+    _kp_has_exit_trap=0
+    case "$(trap)" in
+        *" EXIT"*) _kp_has_exit_trap=1 ;;
+    esac
+    if [ "${_kp_has_exit_trap}" -eq 0 ]; then
+        trap 'kuatiar_end' EXIT
+    fi
 }
 
 # Closes the persistent FD and waits deterministically for `kuatiar --pipe` to drain and exit.
@@ -281,13 +293,21 @@ kuatiar_color() {
     if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then
         _bold_flag=""
         _col="default"
+        _kc_noglob=0
+        case "$-" in
+            *f*) _kc_noglob=1 ;;
+        esac
+        set -f
         for _w in ${_style_spec}; do
             if [ "${_w}" = "bold" ]; then
                 _bold_flag="-b"
             else
-                _col="${_w}"
+                _col="$(_kuatiar_sanitize_token "${_w}" "default")"
             fi
         done
+        if [ "${_kc_noglob}" -eq 0 ]; then
+            set +f
+        fi
         "${_KUATIAR_EXEC}" color -n -c "${_col}" ${_bold_flag} -- "$*"
         return $?
     fi
@@ -439,8 +459,12 @@ kuatiar_status() {
                 *) break ;;
             esac
         done
+        _stderr="false"
+        case "${_kind}" in
+            [eE][rR][rR][oO][rR]|[cC][rR][iI][tT][iI][cC][aA][lL]|[cC][rR][iI][tT]) _stderr="true" ;;
+        esac
         _esc="$(_kuatiar_json_escape "$*")"
-        _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"status\",\"type\":\"${_kind}\",\"level\":${_lvl},\"message\":${_esc}}"
+        _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"status\",\"type\":\"${_kind}\",\"level\":${_lvl},\"stderr\":${_stderr},\"message\":${_esc}}"
         return $?
     fi
 
@@ -762,12 +786,16 @@ kuatiar_alert() {
                 *) break ;;
             esac
         done
+        _stderr="false"
+        case "${_kind}" in
+            [eE][rR][rR][oO][rR]|[cC][rR][iI][tT][iI][cC][aA][lL]|[cC][rR][iI][tT]|[cC][aA][uU][tT][iI][oO][nN]|[dD][aA][nN][gG][eE][rR]) _stderr="true" ;;
+        esac
         _esc_text="$(_kuatiar_json_escape "$*")"
         if [ -n "${_title}" ]; then
             _esc_title="$(_kuatiar_json_escape "${_title}")"
-            _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"alert\",\"type\":\"${_kind}\",\"title\":${_esc_title},\"text\":${_esc_text},\"compact\":${_compact},\"level\":${_lvl}}"
+            _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"alert\",\"type\":\"${_kind}\",\"title\":${_esc_title},\"text\":${_esc_text},\"compact\":${_compact},\"level\":${_lvl},\"stderr\":${_stderr}}"
         else
-            _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"alert\",\"type\":\"${_kind}\",\"text\":${_esc_text},\"compact\":${_compact},\"level\":${_lvl}}"
+            _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"alert\",\"type\":\"${_kind}\",\"text\":${_esc_text},\"compact\":${_compact},\"level\":${_lvl},\"stderr\":${_stderr}}"
         fi
         return $?
     fi
@@ -1001,7 +1029,7 @@ kuatiar_gauge() {
     while [ $# -gt 0 ]; do
         case "$1" in
             -w|--width)
-                if [ $# -ge 2 ]; then _len="$2"; shift 2; else shift; fi
+                if [ $# -ge 2 ]; then _len="$(_kuatiar_sanitize_int "$2" 24)"; shift 2; else shift; fi
                 ;;
             -m|--max|-L|--label|-t|--type|-c|--color|--soft|--hard)
                 if [ $# -ge 2 ]; then shift 2; else shift; fi
@@ -1039,6 +1067,7 @@ kuatiar_progress() {
                     if [ $# -ge 2 ]; then shift 2; else shift; fi
                     ;;
                 --) shift; break ;;
+                -[0-9]*) break ;;
                 -*) shift ;;
                 *) break ;;
             esac
@@ -1087,7 +1116,7 @@ _kuatiar_split_table_row_json() {
     _row_raw="$1"
     _multi_col="$2"
     _key_col="$3"
-    printf '%s' "${_row_raw}" | awk -v multi="${_multi_col}" -v kcol="${_key_col}" '
+    printf '%s' "${_row_raw}" | tr '\r\n' '  ' | awk -v multi="${_multi_col}" -v kcol="${_key_col}" '
         function jesc(s,    out) {
             gsub(/\\/, "\\\\", s)
             gsub(/"/, "\\\"", s)
@@ -1183,9 +1212,11 @@ kuatiar_table() {
         _esc_title="$(_kuatiar_json_escape "${_title}")"
         _hdrs_json="[]"
         if [ -n "${_headers}" ]; then
-            _hdrs_json="$(printf '%s' "${_headers}" | awk -F',' '
+            _hdrs_json="$(printf '%s' "${_headers}" | tr '\r\n' '  ' | awk -F',' '
                 function jesc(s) {
                     gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s)
+                    gsub(/\010/, "\\b", s); gsub(/\014/, "\\f", s)
+                    gsub(/\t/, "\\t", s); gsub(/[\001-\037]/, "", s)
                     sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s)
                     return "\"" s "\""
                 }
@@ -1281,15 +1312,54 @@ kuatiar_flux() {
     printf '  %s[flux]%s %s\n' "${_KC_PURPLE}" "${_KC_RESET}" "$*"
 }
 
+_kuatiar_is_single_json_container() {
+    printf '%s' "$1" | awk '
+        BEGIN { valid = 1; in_str = 0; esc = 0; depth = 0; started = 0; finished = 0 }
+        {
+            n = length($0)
+            for (i = 1; i <= n; i++) {
+                c = substr($0, i, 1)
+                if (!started) {
+                    if (c == " " || c == "\t") continue
+                    if (c != "{" && c != "[") { valid = 0; exit }
+                    started = 1
+                    depth = 1
+                    continue
+                }
+                if (finished) {
+                    if (c != " " && c != "\t") { valid = 0; exit }
+                    continue
+                }
+                if (in_str) {
+                    if (esc) { esc = 0; continue }
+                    if (c == "\\") { esc = 1; continue }
+                    if (c == "\"") { in_str = 0; continue }
+                    continue
+                }
+                if (c == "\"") { in_str = 1; continue }
+                if (c == "{" || c == "[") { depth++; continue }
+                if (c == "}" || c == "]") {
+                    depth--
+                    if (depth < 0) { valid = 0; exit }
+                    if (depth == 0) finished = 1
+                    continue
+                }
+            }
+        }
+        END {
+            if (valid && started && finished && !in_str && depth == 0) exit 0
+            exit 1
+        }
+    '
+}
+
 kuatiar_json() {
     if [ "${_KUATIAR_PIPE_OPEN}" -eq 1 ]; then
         _compact="$(printf '%s' "$*" | tr -d '\r\n')"
-        case "${_compact}" in
-            \{*\}|\[*\])
-                _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"raw_data\",\"payload\":${_compact}}"
-                return $?
-                ;;
-        esac
+        if _kuatiar_is_single_json_container "${_compact}"; then
+            _kuatiar_pipe_send "{\"schema\":\"kuatiar.outputs.v1\",\"event\":\"raw_data\",\"payload\":${_compact}}"
+            return $?
+        fi
     fi
 
     if [ -n "${_KUATIAR_EXEC}" ] && [ -x "${_KUATIAR_EXEC}" ]; then

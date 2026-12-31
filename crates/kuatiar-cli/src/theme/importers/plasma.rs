@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::terminal::rgb_to_hex;
 use crate::theme::importers::ThemeImporter;
+use crate::theme::model::read_bounded_file;
 use crate::theme::store::collect_themes_in_dir;
 use crate::theme::{sanitize_ini_value, Theme, ThemeError, MAX_THEME_BYTES};
 
@@ -173,17 +174,7 @@ impl ThemeImporter for PlasmaThemeImporter {
 
     fn import_by_name(&self, name: &str) -> Result<Theme, ThemeError> {
         let path = Self::find_file(name).ok_or_else(|| ThemeError::NotFound(name.to_string()))?;
-        let meta = fs::metadata(&path).map_err(|source| ThemeError::Io {
-            path: path.display().to_string(),
-            source,
-        })?;
-        if meta.len() > MAX_THEME_BYTES as u64 {
-            return Err(ThemeError::Oversized(path.display().to_string()));
-        }
-        let content = fs::read_to_string(&path).map_err(|source| ThemeError::Io {
-            path: path.display().to_string(),
-            source,
-        })?;
+        let content = read_bounded_file(&path, MAX_THEME_BYTES)?;
         let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(name);
         Ok(Self::parse_plasma_colors(&content, stem))
     }

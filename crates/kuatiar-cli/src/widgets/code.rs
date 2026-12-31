@@ -120,7 +120,8 @@ impl Widget for Code<'_> {
         let inner_w = style.inner_width(fallback_width);
         let code_area_w = inner_w.saturating_sub(2).max(1);
         let theme = reporter.theme();
-        let raw_lines: Vec<&str> = self.code.trim_end_matches('\n').split('\n').collect();
+        let expanded_code = self.code.replace('\t', "    ");
+        let raw_lines: Vec<&str> = expanded_code.trim_end_matches('\n').split('\n').collect();
         let num_width = raw_lines.len().max(1).to_string().len();
 
         let mut rows = Vec::with_capacity(style.pad_top + raw_lines.len() + style.pad_bottom + 2);
