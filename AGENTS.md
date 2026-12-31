@@ -78,3 +78,9 @@ All code contributions must follow these 13 principles (see [`.agents/index.md`]
     ```
 - **Docs, Config & Data Files (No Inline Headers):** Documentation/instruction files (`.md`), configuration files (`.conf`, `.cfg`, `.ini`, `.service`, `examples/**`), and pure data files (`.json`, `.yaml`, `.yml`, `.toml`, `.po`, `.pot`) must NEVER contain Doxygen or SPDX comment headers. Declare their licensing solely in `REUSE.toml`.
 - **High-Signal Comments Only:** Never narrate obvious code. Use comments strictly for Doxygen API contracts, non-obvious safety/security invariants, design provenance, and static-analysis suppressions.
+
+## 6. Output Format for Code Changes
+- **Never output placeholders** like `// ... existing code ...` or truncated files.
+- **Single Consolidated Artifact (No Hybrid Inline Responses):** Never mix inline `<file>` blocks and prose-wrapped diffs in the same response. Deliver all changes in a **single consolidated file** (as a downloadable artifact when supported by the runtime, or a single uninterrupted raw block):
+  - **Preferred — Pure Unified Patch (`changes.patch`):** Output a single valid `git diff` (`diff --git a/path b/path`) covering all modified and newly created files (`--- /dev/null` for new files) with at least 3 lines of context, ready to be verified with `git apply --check` and applied with `git apply`.
+  - **Alternative — Pure Bundle (`changes.bundle`):** When rewriting multiple small files (< 300 lines each) and no large files (> 300 lines) are touched, output ONLY `<file path="relative/path">...</file>` blocks with zero surrounding prose so it can be verified with `aibundle diff` and applied with `aibundle unpack`.

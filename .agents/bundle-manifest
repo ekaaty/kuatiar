@@ -1,0 +1,32 @@
+# .agents/bundle-manifest
+# Files/directories in .gitignore and binary files are ALWAYS excluded automatically.
+# Lines starting with '!' exclude matching paths/globs even inside included folders.
+
+# Core docs & build files
+README.md
+AGENTS.md
+LICENSE.md
+REUSE.toml
+SECURITY.md
+Makefile
+Cargo.toml
+.agents/
+make/
+man/
+
+# Source & test directories
+crates/
+helpers/
+tests/
+
+# Explicit exclusions
+!**/Cargo.lock
+!**/package-lock.json
+!**/pnpm-lock.yaml
+!**/yarn.lock
+!.agents/bundle*
+!LICENSES/**
+!TODO/**
+!tests/fixtures/**
+!**/*.min.*
+
